@@ -25,6 +25,7 @@ import {
   StockSector,
   getStockSector,
 } from '../data/brokers';
+import { CorrelationMatrix } from '../components/CorrelationMatrix';
 import { DisclaimerBanner } from '../components/DisclaimerBanner';
 import { MarketCalendar } from '../components/MarketCalendar';
 import { MarketNews } from '../components/MarketNews';
@@ -77,6 +78,80 @@ function formatMarketState(state: string): string {
     default:
       return 'Market Feed';
   }
+}
+
+type MarketCapRange = 'ALL' | 'mega' | 'large' | 'under500b';
+type VolumeRange = 'ALL' | 'under5m' | '5m_25m' | '25m_plus';
+type DividendYieldRange = 'ALL' | 'none' | 'low_mod' | 'high';
+
+function matchesMarketCapRange(
+  marketCapUsd: number | null | undefined,
+  range: MarketCapRange
+): boolean {
+  if (range === 'ALL') return true;
+  if (typeof marketCapUsd !== 'number' || !Number.isFinite(marketCapUsd)) {
+    return false;
+  }
+  if (range === 'mega') return marketCapUsd >= 1_000_000_000_000;
+  if (range === 'large') {
+    return (
+      marketCapUsd >= 500_000_000_000 && marketCapUsd < 1_000_000_000_000
+    );
+  }
+  return marketCapUsd < 500_000_000_000;
+}
+
+function matchesVolumeRange(
+  dailyVolume: number | null | undefined,
+  range: VolumeRange
+): boolean {
+  if (range === 'ALL') return true;
+  if (typeof dailyVolume !== 'number' || !Number.isFinite(dailyVolume)) {
+    return false;
+  }
+  if (range === 'under5m') return dailyVolume < 5_000_000;
+  if (range === '5m_25m') {
+    return dailyVolume >= 5_000_000 && dailyVolume <= 25_000_000;
+  }
+  return dailyVolume > 25_000_000;
+}
+
+function matchesDividendRange(
+  dividendYieldPercent: number | null | undefined,
+  range: DividendYieldRange
+): boolean {
+  if (range === 'ALL') return true;
+  if (
+    typeof dividendYieldPercent !== 'number' ||
+    !Number.isFinite(dividendYieldPercent)
+  ) {
+    return false;
+  }
+  if (range === 'none') return dividendYieldPercent === 0;
+  if (range === 'low_mod') {
+    return dividendYieldPercent > 0 && dividendYieldPercent <= 1.5;
+  }
+  return dividendYieldPercent > 1.5;
+}
+
+function formatMarketCap(usd: number): string {
+  if (usd >= 1_000_000_000_000) {
+    return `$${(usd / 1_000_000_000_000).toFixed(2)}T`;
+  }
+  if (usd >= 1_000_000_000) {
+    return `$${(usd / 1_000_000_000).toFixed(1)}B`;
+  }
+  return `$${(usd / 1_000_000).toFixed(0)}M`;
+}
+
+function formatDailyVolume(vol: number): string {
+  if (vol >= 1_000_000) {
+    return `${(vol / 1_000_000).toFixed(1)}M`;
+  }
+  if (vol >= 1_000) {
+    return `${(vol / 1_000).toFixed(0)}K`;
+  }
+  return vol.toLocaleString('en-US');
 }
 
 interface HeatmapTileStyle {
@@ -180,6 +255,14 @@ function StockRow({ stock, isStarred, onToggleStar }: StockRowProps) {
     typeof stock.dividendYieldPercent === 'number' &&
     Number.isFinite(stock.dividendYieldPercent);
   const divYield = hasDivYield ? (stock.dividendYieldPercent as number) : null;
+  const hasMarketCap =
+    typeof stock.marketCapUsd === 'number' &&
+    Number.isFinite(stock.marketCapUsd) &&
+    stock.marketCapUsd > 0;
+  const hasVolume =
+    typeof stock.dailyVolume === 'number' &&
+    Number.isFinite(stock.dailyVolume) &&
+    stock.dailyVolume > 0;
 
   return (
     <tr className="border-t border-[#E2E6EA] hover:bg-[#F7F8FA]/60 transition-colors">
@@ -211,6 +294,24 @@ function StockRow({ stock, isStarred, onToggleStar }: StockRowProps) {
       <td className="py-2.5 px-4 text-sm text-[#5A6573]">{stock.name}</td>
       <td className="py-2.5 px-3 text-xs font-medium text-[#5A6573] whitespace-nowrap">
         {sector}
+      </td>
+      <td className="py-2.5 px-3 text-right font-mono-num text-xs text-[#121820] whitespace-nowrap">
+        {hasMarketCap ? (
+          formatMarketCap(stock.marketCapUsd as number)
+        ) : (
+          <span className="text-[#9AA5B1]" aria-label="Market cap unavailable">
+            —
+          </span>
+        )}
+      </td>
+      <td className="py-2.5 px-3 text-right font-mono-num text-xs text-[#5A6573] whitespace-nowrap">
+        {hasVolume ? (
+          formatDailyVolume(stock.dailyVolume as number)
+        ) : (
+          <span className="text-[#9AA5B1]" aria-label="Daily volume unavailable">
+            —
+          </span>
+        )}
       </td>
       <td className="py-2.5 px-3 text-right font-mono-num text-xs whitespace-nowrap">
         {divYield !== null ? (
@@ -312,6 +413,9 @@ export function LiveScreen({
 }: LiveScreenProps) {
   const [watchlistFilter, setWatchlistFilter] = useState<'all' | 'starred'>('all');
   const [sectorFilter, setSectorFilter] = useState<'ALL' | StockSector>('ALL');
+  const [marketCapFilter, setMarketCapFilter] = useState<MarketCapRange>('ALL');
+  const [volumeFilter, setVolumeFilter] = useState<VolumeRange>('ALL');
+  const [dividendFilter, setDividendFilter] = useState<DividendYieldRange>('ALL');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [thresholdInput, setThresholdInput] = useState<string>(() =>
     spxAlert
@@ -437,9 +541,15 @@ export function LiveScreen({
     watchlistFilter === 'starred'
       ? stocks.filter((s) => starredSet.has(s.symbol))
       : stocks;
+  const attributeScopedStocks = watchlistScopedStocks.filter(
+    (s) =>
+      matchesMarketCapRange(s.marketCapUsd, marketCapFilter) &&
+      matchesVolumeRange(s.dailyVolume, volumeFilter) &&
+      matchesDividendRange(s.dividendYieldPercent, dividendFilter)
+  );
   const sectorCounts = STOCK_SECTORS.reduce<Record<StockSector, number>>(
     (acc, sector) => {
-      acc[sector] = watchlistScopedStocks.filter(
+      acc[sector] = attributeScopedStocks.filter(
         (s) => getStockSector(s.symbol, s.sector) === sector
       ).length;
       return acc;
@@ -454,10 +564,24 @@ export function LiveScreen({
   );
   const displayedStocks =
     sectorFilter === 'ALL'
-      ? watchlistScopedStocks
-      : watchlistScopedStocks.filter(
+      ? attributeScopedStocks
+      : attributeScopedStocks.filter(
           (s) => getStockSector(s.symbol, s.sector) === sectorFilter
         );
+  const hasActiveFilters =
+    watchlistFilter !== 'all' ||
+    sectorFilter !== 'ALL' ||
+    marketCapFilter !== 'ALL' ||
+    volumeFilter !== 'ALL' ||
+    dividendFilter !== 'ALL';
+
+  const handleResetFilters = () => {
+    setWatchlistFilter('all');
+    setSectorFilter('ALL');
+    setMarketCapFilter('ALL');
+    setVolumeFilter('ALL');
+    setDividendFilter('ALL');
+  };
 
   const heatmapStocks = [...stocks].sort(
     (a, b) => getStockChange(b).changePercent - getStockChange(a).changePercent
@@ -1100,42 +1224,127 @@ export function LiveScreen({
           </div>
         </div>
 
-        <div
-          role="group"
-          aria-label="Filter tracked stocks by sector"
-          className="flex flex-wrap items-center gap-1.5"
-        >
-          <button
-            type="button"
-            onClick={() => setSectorFilter('ALL')}
-            aria-pressed={sectorFilter === 'ALL'}
-            className={`inline-flex h-8 items-center rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap font-mono-num ${
-              sectorFilter === 'ALL'
-                ? 'border-[#0B6B4A] bg-[#0B6B4A] text-white'
-                : 'border-[#E2E6EA] bg-white text-[#5A6573] hover:bg-[#F7F8FA] hover:text-[#121820]'
-            }`}
+        <div className="rounded-xl border border-[#E2E6EA] bg-[#F7F8FA] p-4 space-y-3">
+          <div
+            role="group"
+            aria-label="Filter tracked stocks by sector"
+            className="flex flex-wrap items-center gap-1.5"
           >
-            All Sectors ({watchlistScopedStocks.length})
-          </button>
-          {STOCK_SECTORS.map((sector) => {
-            const active = sectorFilter === sector;
-            const count = sectorCounts[sector];
-            return (
-              <button
-                key={sector}
-                type="button"
-                onClick={() => setSectorFilter(sector)}
-                aria-pressed={active}
-                className={`inline-flex h-8 items-center rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap font-mono-num ${
-                  active
-                    ? 'border-[#0B6B4A] bg-[#E6F3EE] text-[#0B6B4A]'
-                    : 'border-[#E2E6EA] bg-white text-[#5A6573] hover:bg-[#F7F8FA] hover:text-[#121820]'
-                }`}
+            <button
+              type="button"
+              onClick={() => setSectorFilter('ALL')}
+              aria-pressed={sectorFilter === 'ALL'}
+              className={`inline-flex h-8 items-center rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap font-mono-num ${
+                sectorFilter === 'ALL'
+                  ? 'border-[#0B6B4A] bg-[#0B6B4A] text-white'
+                  : 'border-[#E2E6EA] bg-white text-[#5A6573] hover:bg-[#F7F8FA] hover:text-[#121820]'
+              }`}
+            >
+              All Sectors ({attributeScopedStocks.length})
+            </button>
+            {STOCK_SECTORS.map((sector) => {
+              const active = sectorFilter === sector;
+              const count = sectorCounts[sector];
+              return (
+                <button
+                  key={sector}
+                  type="button"
+                  onClick={() => setSectorFilter(sector)}
+                  aria-pressed={active}
+                  className={`inline-flex h-8 items-center rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap font-mono-num ${
+                    active
+                      ? 'border-[#0B6B4A] bg-[#E6F3EE] text-[#0B6B4A]'
+                      : 'border-[#E2E6EA] bg-white text-[#5A6573] hover:bg-[#F7F8FA] hover:text-[#121820]'
+                  }`}
+                >
+                  {sector} ({count})
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 border-t border-[#E2E6EA] pt-3 items-end">
+            <div>
+              <label
+                htmlFor="filter-market-cap"
+                className="block text-xs font-medium text-[#5A6573] mb-1"
               >
-                {sector} ({count})
-              </button>
-            );
-          })}
+                Market Cap
+              </label>
+              <select
+                id="filter-market-cap"
+                value={marketCapFilter}
+                onChange={(e) =>
+                  setMarketCapFilter(e.target.value as MarketCapRange)
+                }
+                className="h-9 w-full rounded-lg border border-[#E2E6EA] bg-white px-2.5 text-xs font-medium text-[#121820] focus:border-[#0B6B4A] focus:outline-none"
+              >
+                <option value="ALL">All Market Caps</option>
+                <option value="mega">Mega Cap ($1T+)</option>
+                <option value="large">Large Cap ($500B – $1T)</option>
+                <option value="under500b">Under $500B</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="filter-daily-volume"
+                className="block text-xs font-medium text-[#5A6573] mb-1"
+              >
+                Daily Volume
+              </label>
+              <select
+                id="filter-daily-volume"
+                value={volumeFilter}
+                onChange={(e) =>
+                  setVolumeFilter(e.target.value as VolumeRange)
+                }
+                className="h-9 w-full rounded-lg border border-[#E2E6EA] bg-white px-2.5 text-xs font-medium text-[#121820] focus:border-[#0B6B4A] focus:outline-none"
+              >
+                <option value="ALL">All Volumes</option>
+                <option value="under5m">Under 5M shares</option>
+                <option value="5m_25m">5M – 25M shares</option>
+                <option value="25m_plus">25M+ shares</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="filter-dividend-yield"
+                className="block text-xs font-medium text-[#5A6573] mb-1"
+              >
+                Dividend Yield
+              </label>
+              <select
+                id="filter-dividend-yield"
+                value={dividendFilter}
+                onChange={(e) =>
+                  setDividendFilter(e.target.value as DividendYieldRange)
+                }
+                className="h-9 w-full rounded-lg border border-[#E2E6EA] bg-white px-2.5 text-xs font-medium text-[#121820] focus:border-[#0B6B4A] focus:outline-none"
+              >
+                <option value="ALL">All Yields</option>
+                <option value="none">No Dividend (0%)</option>
+                <option value="low_mod">0.01% – 1.50%</option>
+                <option value="high">Over 1.50%</option>
+              </select>
+            </div>
+
+            <div className="flex items-center justify-between lg:justify-end gap-3 h-9">
+              <span className="font-mono-num text-xs text-[#5A6573] whitespace-nowrap">
+                Showing <strong className="text-[#121820]">{displayedStocks.length}</strong> of {stocks.length}
+              </span>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="text-xs font-semibold text-[#0B6B4A] hover:underline whitespace-nowrap"
+                >
+                  Reset Filters
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
         {displayedStocks.length === 0 ? (
@@ -1145,23 +1354,14 @@ export function LiveScreen({
               aria-hidden="true"
             />
             <p className="mt-2.5 font-display text-sm font-semibold text-[#121820]">
-              {watchlistFilter === 'starred' && sectorFilter !== 'ALL'
-                ? `No starred ${sectorFilter} stocks in your watchlist`
-                : watchlistFilter === 'starred'
-                ? 'No starred stocks in your watchlist'
-                : `No stocks found in the ${sectorFilter} sector`}
+              No tracked stocks match your current filters
             </p>
             <p className="mt-1 text-xs text-[#5A6573]">
-              {watchlistFilter === 'starred'
-                ? 'Click the star toggle on any stock row to save your favorite assets, or reset filters.'
-                : 'Try selecting a different sector filter to view matching stocks.'}
+              Try widening your Market Cap, Daily Volume, Dividend Yield, Sector, or Watchlist filters.
             </p>
             <button
               type="button"
-              onClick={() => {
-                setWatchlistFilter('all');
-                setSectorFilter('ALL');
-              }}
+              onClick={handleResetFilters}
               className="mt-4 inline-flex h-10 items-center justify-center rounded-lg bg-[#0B6B4A] px-4 text-xs font-semibold text-white hover:bg-[#09593D]"
             >
               Show All 20 Stocks
@@ -1169,7 +1369,7 @@ export function LiveScreen({
           </div>
         ) : (
           <div className="rounded-xl border border-[#E2E6EA] bg-white overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse">
+            <table className="w-full min-w-[960px] border-collapse">
               <thead>
                 <tr className="bg-[#F7F8FA] text-left text-xs font-semibold text-[#5A6573]">
                   <th className="py-3 pl-4 pr-2 w-12 text-center">
@@ -1178,6 +1378,8 @@ export function LiveScreen({
                   <th className="py-3 px-3">Symbol</th>
                   <th className="py-3 px-4">Company</th>
                   <th className="py-3 px-3">Sector</th>
+                  <th className="py-3 px-3 text-right whitespace-nowrap">Market Cap</th>
+                  <th className="py-3 px-3 text-right whitespace-nowrap">Volume</th>
                   <th className="py-3 px-3 text-right whitespace-nowrap">Div. Yield</th>
                   <th className="py-3 px-4 text-right">Trend (7D) · Price</th>
                   <th className="py-3 px-4 text-right">Change ($)</th>
@@ -1200,6 +1402,12 @@ export function LiveScreen({
       </section>
 
       <StockComparisonChart stocks={stocks} starredSymbols={starredSymbols} />
+
+      <CorrelationMatrix
+        stocks={stocks}
+        starredSymbols={starredSymbols}
+        onToggleStar={onToggleStar}
+      />
 
       <DisclaimerBanner text="Market quotes via Yahoo Finance (intraday / delayed). This is not financial advice." />
 

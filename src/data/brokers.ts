@@ -89,6 +89,8 @@ export interface MarketStock {
   history7d?: SpxHistoricalPoint[];
   change7dPercent?: number | null;
   dividendYieldPercent?: number | null;
+  marketCapUsd?: number | null;
+  dailyVolume?: number | null;
 }
 
 export interface SpxHistoricalPoint {

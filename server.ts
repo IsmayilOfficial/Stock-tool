@@ -29,6 +29,8 @@ interface StockQuote {
   history7d: StockHistoricalPoint[];
   change7dPercent: number | null;
   dividendYieldPercent: number | null;
+  marketCapUsd: number | null;
+  dailyVolume: number | null;
 }
 
 interface SpxHistoricalPoint {
@@ -83,6 +85,7 @@ const historicalMetaCache = new Map<
     close7d: number | null;
     history7d: StockHistoricalPoint[];
     annualDividend: number;
+    marketCapUsd: number | null;
     fetchedAt: number;
   }
 >();
@@ -118,6 +121,7 @@ interface YahooChartResponse {
       timestamp?: number[];
       meta?: {
         regularMarketPrice?: number;
+        regularMarketVolume?: number;
         chartPreviousClose?: number;
         previousClose?: number;
         marketState?: string;
@@ -125,6 +129,7 @@ interface YahooChartResponse {
       indicators?: {
         quote?: Array<{
           close?: Array<number | null>;
+          volume?: Array<number | null>;
         }>;
       };
       events?: {
@@ -148,6 +153,7 @@ async function fetchYahooChart(
   previousClose: number;
   history: number[];
   marketState: string;
+  dailyVolume: number | null;
 }> {
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
     yahooSymbol
@@ -197,11 +203,26 @@ async function fetchYahooChart(
       ? [...validCloses.slice(-29), price]
       : [previousClose, price];
 
+  const rawVolumes = result?.indicators?.quote?.[0]?.volume ?? [];
+  const summedVolume = rawVolumes.reduce<number>(
+    (acc, v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? acc + v : acc),
+    0
+  );
+  const dailyVolume =
+    typeof meta?.regularMarketVolume === 'number' &&
+    Number.isFinite(meta.regularMarketVolume) &&
+    meta.regularMarketVolume > 0
+      ? Math.round(meta.regularMarketVolume)
+      : summedVolume > 0
+      ? Math.round(summedVolume)
+      : null;
+
   return {
     price,
     previousClose,
     history,
     marketState: typeof meta?.marketState === 'string' ? meta.marketState : 'UNKNOWN',
+    dailyVolume,
   };
 }
 
@@ -246,12 +267,47 @@ async function fetchSpx30DayHistory(): Promise<SpxHistoricalPoint[]> {
   }));
 }
 
+interface NasdaqSummaryResponse {
+  data?: {
+    summaryData?: {
+      MarketCap?: {
+        value?: string;
+      };
+    };
+  };
+}
+
+async function fetchNasdaqMarketCap(symbol: string): Promise<number | null> {
+  try {
+    const url = `https://api.nasdaq.com/api/quote/${encodeURIComponent(
+      symbol
+    )}/summary?assetclass=stocks`;
+    const response = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; BrokerHub/1.0)',
+        Accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!response.ok) return null;
+    const payload = (await response.json()) as NasdaqSummaryResponse;
+    const raw = payload.data?.summaryData?.MarketCap?.value;
+    if (typeof raw !== 'string') return null;
+    const parsed = Number.parseFloat(raw.replace(/[$,\s]/g, ''));
+    return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchStockHistoricalMeta(
-  yahooSymbol: string
+  yahooSymbol: string,
+  symbol: string
 ): Promise<{
   close7d: number | null;
   history7d: StockHistoricalPoint[];
   annualDividend: number;
+  marketCapUsd: number | null;
 } | null> {
   const cached = historicalMetaCache.get(yahooSymbol);
   if (cached && Date.now() - cached.fetchedAt < HISTORICAL_META_TTL_MS) {
@@ -259,6 +315,7 @@ async function fetchStockHistoricalMeta(
       close7d: cached.close7d,
       history7d: cached.history7d,
       annualDividend: cached.annualDividend,
+      marketCapUsd: cached.marketCapUsd,
     };
   }
 
@@ -267,13 +324,16 @@ async function fetchStockHistoricalMeta(
       yahooSymbol
     )}?interval=1d&range=1y&events=div`;
 
-    const response = await fetch(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; BrokerHub/1.0)',
-        Accept: 'application/json',
-      },
-      signal: AbortSignal.timeout(7000),
-    });
+    const [response, fetchedMarketCap] = await Promise.all([
+      fetch(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; BrokerHub/1.0)',
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(7000),
+      }),
+      fetchNasdaqMarketCap(symbol),
+    ]);
 
     if (!response.ok) {
       return cached
@@ -281,6 +341,7 @@ async function fetchStockHistoricalMeta(
             close7d: cached.close7d,
             history7d: cached.history7d,
             annualDividend: cached.annualDividend,
+            marketCapUsd: fetchedMarketCap ?? cached.marketCapUsd,
           }
         : null;
     }
@@ -348,6 +409,7 @@ async function fetchStockHistoricalMeta(
       close7d,
       history7d,
       annualDividend: Number(annualDividend.toFixed(4)),
+      marketCapUsd: fetchedMarketCap ?? cached?.marketCapUsd ?? null,
     };
     historicalMetaCache.set(yahooSymbol, { ...entry, fetchedAt: Date.now() });
     return entry;
@@ -357,6 +419,7 @@ async function fetchStockHistoricalMeta(
           close7d: cached.close7d,
           history7d: cached.history7d,
           annualDividend: cached.annualDividend,
+          marketCapUsd: cached.marketCapUsd,
         }
       : null;
   }
@@ -381,7 +444,7 @@ async function fetchMarketSnapshot(): Promise<MarketSnapshot> {
       ...TRACKED_STOCKS.map(async (def) => {
         const [quote, histMeta] = await Promise.all([
           fetchYahooChart(def.yahooSymbol, '15m'),
-          fetchStockHistoricalMeta(def.yahooSymbol),
+          fetchStockHistoricalMeta(def.yahooSymbol, def.symbol),
         ]);
         const baseline7d = histMeta?.close7d ?? null;
         const change7dPercent =
@@ -402,6 +465,8 @@ async function fetchMarketSnapshot(): Promise<MarketSnapshot> {
           history7d: histMeta?.history7d ?? [],
           change7dPercent,
           dividendYieldPercent,
+          marketCapUsd: histMeta?.marketCapUsd ?? null,
+          dailyVolume: quote.dailyVolume,
         };
       }),
     ]);

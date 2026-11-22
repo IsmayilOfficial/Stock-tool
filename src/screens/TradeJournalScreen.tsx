@@ -16,6 +16,10 @@ import {
   TradeSide,
 } from '../data/brokers';
 import { DisclaimerBanner } from '../components/DisclaimerBanner';
+import {
+  JournalEquityPoint,
+  TradeJournalPerformanceChart,
+} from '../components/TradeJournalPerformanceChart';
 
 interface TradeJournalScreenProps {
   entries: TradeJournalEntry[];
@@ -202,6 +206,39 @@ export function TradeJournalScreen({
       ? [...enrichedEntries].sort((a, b) => a.pnlUsd - b.pnlUsd)[0]
       : null;
 
+  const chronologicalTrades = [...enrichedEntries].sort((a, b) => {
+    const dateDiff = a.entry.tradeDate.localeCompare(b.entry.tradeDate);
+    if (dateDiff !== 0) return dateDiff;
+    return a.entry.createdAt.localeCompare(b.entry.createdAt);
+  });
+
+  const equitySeries: JournalEquityPoint[] = [
+    {
+      stepKey: 'start',
+      label: 'Start',
+      symbol: null,
+      side: null,
+      tradeDate: null,
+      tradePnlUsd: 0,
+      tradePnlPercent: 0,
+      cumulativePnlUsd: 0,
+    },
+  ];
+  let runningCumulativePnl = 0;
+  chronologicalTrades.forEach((item, index) => {
+    runningCumulativePnl += item.pnlUsd;
+    equitySeries.push({
+      stepKey: item.entry.id,
+      label: `#${index + 1}`,
+      symbol: item.entry.symbol,
+      side: item.entry.side,
+      tradeDate: item.entry.tradeDate,
+      tradePnlUsd: Number(item.pnlUsd.toFixed(2)),
+      tradePnlPercent: Number(item.pnlPercent.toFixed(2)),
+      cumulativePnlUsd: Number(runningCumulativePnl.toFixed(2)),
+    });
+  });
+
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredEntries = enrichedEntries.filter(({ entry, pnlUsd }) => {
     if (outcomeFilter === 'win' && pnlUsd < 0) return false;
@@ -347,6 +384,12 @@ export function TradeJournalScreen({
           </div>
         )}
       </section>
+
+      <TradeJournalPerformanceChart
+        data={equitySeries}
+        tradeCount={entries.length}
+        totalPnlUsd={totalPnlUsd}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section
