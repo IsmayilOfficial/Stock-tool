@@ -1,0 +1,6 @@
+{
+  "name": "BrokerHub",
+  "description": "Compare global brokers, estimate yearly trading costs, match with top brokers via a 5-question quiz, and track a simulated SPX & 20-stock market feed.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

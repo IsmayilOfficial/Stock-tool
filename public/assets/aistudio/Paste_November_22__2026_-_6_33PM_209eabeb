@@ -1,0 +1,2425 @@
+# BrokerHub Android App — Full Conversation & Project Export
+
+## 1. Conversation Summary & Requirements
+We designed and generated a complete **BrokerHub** Android app using **Kotlin**, **Jetpack Compose**, **Material 3**, **Navigation Compose**, and **ViewModel**.
+
+### Required Screens
+1. **Home**: Headline *"Find a broker that fits your next move"*, search bar, quick Compare button, and popular brokers list.
+2. **Brokers**: List of 6 brokers with score, min deposit, and spread, plus an *"Available in Azerbaijan"* filter chip.
+3. **Broker Detail**: Broker overview, weighted score breakdown (`Trust 35%`, `Fees 25%`, `Markets 20%`, `Support 10%`, `Platforms 10%`), and *"For users in Azerbaijan"* section.
+4. **Compare**: Side-by-side comparison of 2 selectable brokers.
+5. **Calculator**: Inputs for Trades per month, Average trade size, Asset (`Stocks`/`ETF`/`Forex`/`Crypto`), and Holding period (days), showing estimated yearly cost per broker.
+6. **Quiz**: 5 questions (Experience, Budget, What to trade, Country: `Azerbaijan`/`Turkey`/`UAE`/`USA`/`UK`/`Other`, Islamic/swap-free `Yes`/`No`) returning the Top 2 matched brokers.
+7. **Live**: SPX simulation updating every 1.5 seconds, `Canvas` line chart, top movers list, 20 simulated stocks (`AAPL`, `MSFT`, `NVDA`, `AMZN`, `GOOGL`, `META`, etc.), clearly labeled `"SIMULATION - Not real prices"`.
+
+### Data & Design Rules
+- Single hardcoded illustrative data file: `Brokers.kt`
+- Brokers & scores: Interactive Brokers `96`, IG `94`, Saxo `93`, FOREX.com `91`, OANDA `90`, eToro `86`
+- Disclaimer shown across screens: `"Illustrative data only — not real. This is not financial advice."`
+- Clean white theme with green accent `#0B6B4A`, simple outlined cards, no complex animations
+- Bottom navigation tabs: `Home`, `Brokers`, `Calculator`, `Quiz`, `Live`
+
+---
+
+## 2. Project Structure
+```text
+BrokerHub/
+├── settings.gradle.kts
+├── build.gradle.kts
+├── gradle.properties
+└── app/
+    ├── build.gradle.kts
+    └── src/main/
+        ├── AndroidManifest.xml
+        ├── res/values/
+        │   ├── strings.xml
+        │   └── themes.xml
+        └── java/com/example/brokerhub/
+            ├── MainActivity.kt
+            ├── data/Brokers.kt
+            ├── navigation/BrokerHubNav.kt
+            ├── viewmodel/BrokerHubViewModel.kt
+            └── ui/
+                ├── theme/Theme.kt
+                ├── components/CommonComponents.kt
+                └── screens/
+                    ├── HomeScreen.kt
+                    ├── BrokersScreen.kt
+                    ├── BrokerDetailScreen.kt
+                    ├── CompareScreen.kt
+                    ├── CalculatorScreen.kt
+                    ├── QuizScreen.kt
+                    └── LiveScreen.kt
+```
+
+---
+
+## 3. Gradle, Manifest & Resource Files
+
+### `settings.gradle.kts`
+```kotlin
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "BrokerHub"
+include(":app")
+```
+
+### `build.gradle.kts`
+```kotlin
+plugins {
+    id("com.android.application") version "8.7.2" apply false
+    id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
+}
+```
+
+### `gradle.properties`
+```properties
+org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+kotlin.code.style=official
+android.nonTransitiveRClass=true
+```
+
+### `app/build.gradle.kts`
+```kotlin
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+android {
+    namespace = "com.example.brokerhub"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.example.brokerhub"
+        minSdk = 24
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildFeatures {
+        compose = true
+    }
+}
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
+    implementation(composeBom)
+
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+
+    implementation("androidx.navigation:navigation-compose:2.8.3")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
+}
+```
+
+### `app/src/main/AndroidManifest.xml`
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="true"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.BrokerHub">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.BrokerHub">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+    </application>
+</manifest>
+```
+
+### `app/src/main/res/values/strings.xml`
+```xml
+<resources>
+    <string name="app_name">BrokerHub</string>
+</resources>
+```
+
+### `app/src/main/res/values/themes.xml`
+```xml
+<resources>
+    <style name="Theme.BrokerHub" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
+```
+
+---
+
+## 4. Kotlin Source Files
+
+### `ui/theme/Theme.kt`
+```kotlin
+package com.example.brokerhub.ui.theme
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+
+val BrokerGreen = Color(0xFF0B6B4A)
+val BrokerGreenLight = Color(0xFFE6F3EE)
+val PureWhite = Color(0xFFFFFFFF)
+val SoftGrayBackground = Color(0xFFF7F8FA)
+val BorderGray = Color(0xFFE2E6EA)
+val TextPrimary = Color(0xFF121820)
+val TextSecondary = Color(0xFF5A6573)
+val LossRed = Color(0xFFC62828)
+
+private val BrokerHubColorScheme = lightColorScheme(
+    primary = BrokerGreen,
+    onPrimary = PureWhite,
+    primaryContainer = BrokerGreenLight,
+    onPrimaryContainer = BrokerGreen,
+    secondary = BrokerGreen,
+    onSecondary = PureWhite,
+    background = PureWhite,
+    onBackground = TextPrimary,
+    surface = PureWhite,
+    onSurface = TextPrimary,
+    surfaceVariant = SoftGrayBackground,
+    onSurfaceVariant = TextSecondary,
+    outline = BorderGray
+)
+
+@Composable
+fun BrokerHubTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = BrokerHubColorScheme,
+        content = content
+    )
+}
+```
+
+### `data/Brokers.kt`
+```kotlin
+package com.example.brokerhub.data
+
+const val DISCLAIMER_TEXT = "Illustrative data only — not real. This is not financial advice."
+
+enum class AssetType(val label: String) {
+    STOCKS("Stocks"),
+    ETF("ETF"),
+    FOREX("Forex"),
+    CRYPTO("Crypto")
+}
+
+data class ScoreBreakdown(
+    val trust: Int,
+    val fees: Int,
+    val markets: Int,
+    val support: Int,
+    val platforms: Int
+)
+
+data class Broker(
+    val id: String,
+    val name: String,
+    val score: Int,
+    val minDepositUsd: Int,
+    val typicalSpread: String,
+    val availableInAzerbaijan: Boolean,
+    val swapFreeAvailable: Boolean,
+    val supportedAssets: List<AssetType>,
+    val overview: String,
+    val azerbaijanNotes: String,
+    val supportedCountries: List<String>,
+    val bestFor: String,
+    val breakdown: ScoreBreakdown,
+    val commissionPercentByAsset: Map<AssetType, Double>,
+    val dailyFinancingPercent: Double
+)
+
+data class SimulatedStock(
+    val symbol: String,
+    val name: String,
+    val price: Double,
+    val previousClose: Double
+) {
+    val change: Double get() = price - previousClose
+    val changePercent: Double get() = if (previousClose == 0.0) 0.0 else (change / previousClose) * 100.0
+}
+
+object BrokerData {
+
+    val brokers: List<Broker> = listOf(
+        Broker(
+            id = "ibkr",
+            name = "Interactive Brokers",
+            score = 96,
+            minDepositUsd = 0,
+            typicalSpread = "0.1 pips / $0.005/sh",
+            availableInAzerbaijan = true,
+            swapFreeAvailable = false,
+            supportedAssets = listOf(AssetType.STOCKS, AssetType.ETF, AssetType.FOREX, AssetType.CRYPTO),
+            overview = "Global multi-asset broker known for broad market access, institutional-grade tools, and low margin rates.",
+            azerbaijanNotes = "Accepts residents of Azerbaijan via international entity. USD/EUR bank wire funding is commonly used; local card funding may vary.",
+            supportedCountries = listOf("Azerbaijan", "Turkey", "UAE", "USA", "UK", "Other"),
+            bestFor = "Active & long-term global investors",
+            breakdown = ScoreBreakdown(trust = 98, fees = 97, markets = 98, support = 88, platforms = 91),
+            commissionPercentByAsset = mapOf(
+                AssetType.STOCKS to 0.0005,
+                AssetType.ETF to 0.0005,
+                AssetType.FOREX to 0.0002,
+                AssetType.CRYPTO to 0.0018
+            ),
+            dailyFinancingPercent = 0.00012
+        ),
+        Broker(
+            id = "ig",
+            name = "IG",
+            score = 94,
+            minDepositUsd = 250,
+            typicalSpread = "0.6 pips",
+            availableInAzerbaijan = false,
+            swapFreeAvailable = true,
+            supportedAssets = listOf(AssetType.STOCKS, AssetType.ETF, AssetType.FOREX, AssetType.CRYPTO),
+            overview = "Well-established global CFD and forex provider offering thousands of markets and strong educational resources.",
+            azerbaijanNotes = "Currently not onboarding retail accounts from Azerbaijan in this illustrative profile. Check eligible jurisdictions.",
+            supportedCountries = listOf("UAE", "USA", "UK", "Other"),
+            bestFor = "CFD & forex traders in supported regions",
+            breakdown = ScoreBreakdown(trust = 97, fees = 91, markets = 96, support = 90, platforms = 91),
+            commissionPercentByAsset = mapOf(
+                AssetType.STOCKS to 0.0012,
+                AssetType.ETF to 0.0010,
+                AssetType.FOREX to 0.0006,
+                AssetType.CRYPTO to 0.0040
+            ),
+            dailyFinancingPercent = 0.00018
+        ),
+        Broker(
+            id = "saxo",
+            name = "Saxo",
+            score = 93,
+            minDepositUsd = 500,
+            typicalSpread = "0.4 pips",
+            availableInAzerbaijan = true,
+            swapFreeAvailable = false,
+            supportedAssets = listOf(AssetType.STOCKS, AssetType.ETF, AssetType.FOREX),
+            overview = "Multi-asset bank and broker offering sleek proprietary platforms, bonds, ETFs, stocks, and FX.",
+            azerbaijanNotes = "Available for qualifying Azerbaijan clients through international onboarding. Bank wire transfers in USD or EUR are standard.",
+            supportedCountries = listOf("Azerbaijan", "UAE", "UK", "Other"),
+            bestFor = "Multi-asset portfolios & modern platform UI",
+            breakdown = ScoreBreakdown(trust = 96, fees = 89, markets = 95, support = 89, platforms = 93),
+            commissionPercentByAsset = mapOf(
+                AssetType.STOCKS to 0.0008,
+                AssetType.ETF to 0.0008,
+                AssetType.FOREX to 0.0004,
+                AssetType.CRYPTO to 0.0035
+            ),
+            dailyFinancingPercent = 0.00015
+        ),
+        Broker(
+            id = "forexcom",
+            name = "FOREX.com",
+            score = 91,
+            minDepositUsd = 100,
+            typicalSpread = "0.8 pips",
+            availableInAzerbaijan = true,
+            swapFreeAvailable = true,
+            supportedAssets = listOf(AssetType.FOREX, AssetType.STOCKS, AssetType.CRYPTO),
+            overview = "Dedicated currency and CFD broker featuring MetaTrader support, fast execution, and multiple pricing tiers.",
+            azerbaijanNotes = "Available in Azerbaijan via global entity. Supports swap-free (Islamic) account requests and card/wire deposits.",
+            supportedCountries = listOf("Azerbaijan", "Turkey", "UAE", "USA", "UK", "Other"),
+            bestFor = "Dedicated forex & MetaTrader users",
+            breakdown = ScoreBreakdown(trust = 93, fees = 90, markets = 89, support = 91, platforms = 91),
+            commissionPercentByAsset = mapOf(
+                AssetType.STOCKS to 0.0014,
+                AssetType.ETF to 0.0014,
+                AssetType.FOREX to 0.0007,
+                AssetType.CRYPTO to 0.0045
+            ),
+            dailyFinancingPercent = 0.00019
+        ),
+        Broker(
+            id = "oanda",
+            name = "OANDA",
+            score = 90,
+            minDepositUsd = 0,
+            typicalSpread = "0.9 pips",
+            availableInAzerbaijan = true,
+            swapFreeAvailable = true,
+            supportedAssets = listOf(AssetType.FOREX, AssetType.CRYPTO),
+            overview = "Trusted FX broker with no minimum deposit, flexible position sizing, and clean TradingView integration.",
+            azerbaijanNotes = "Accessible to users in Azerbaijan via international division. Ideal for small starting budgets and flexible trade sizes.",
+            supportedCountries = listOf("Azerbaijan", "Turkey", "UAE", "USA", "UK", "Other"),
+            bestFor = "Beginners & flexible FX position sizing",
+            breakdown = ScoreBreakdown(trust = 94, fees = 89, markets = 85, support = 90, platforms = 89),
+            commissionPercentByAsset = mapOf(
+                AssetType.STOCKS to 0.0015,
+                AssetType.ETF to 0.0015,
+                AssetType.FOREX to 0.0008,
+                AssetType.CRYPTO to 0.0050
+            ),
+            dailyFinancingPercent = 0.00020
+        ),
+        Broker(
+            id = "etoro",
+            name = "eToro",
+            score = 86,
+            minDepositUsd = 50,
+            typicalSpread = "1.0 pips / $0 stocks",
+            availableInAzerbaijan = false,
+            swapFreeAvailable = true,
+            supportedAssets = listOf(AssetType.STOCKS, AssetType.ETF, AssetType.FOREX, AssetType.CRYPTO),
+            overview = "Social investing platform known for beginner-friendly design, fractional shares, and CopyTrader features.",
+            azerbaijanNotes = "Not available for new retail sign-ups in Azerbaijan in this illustrative dataset.",
+            supportedCountries = listOf("UAE", "USA", "UK", "Other"),
+            bestFor = "Social trading & beginner stock/crypto users",
+            breakdown = ScoreBreakdown(trust = 88, fees = 82, markets = 86, support = 85, platforms = 90),
+            commissionPercentByAsset = mapOf(
+                AssetType.STOCKS to 0.0004,
+                AssetType.ETF to 0.0004,
+                AssetType.FOREX to 0.0010,
+                AssetType.CRYPTO to 0.0100
+            ),
+            dailyFinancingPercent = 0.00022
+        )
+    )
+
+    val initialStocks: List<SimulatedStock> = listOf(
+        SimulatedStock("AAPL", "Apple Inc.", 228.40, 226.90),
+        SimulatedStock("MSFT", "Microsoft Corp.", 418.75, 415.20),
+        SimulatedStock("NVDA", "NVIDIA Corp.", 138.60, 134.10),
+        SimulatedStock("AMZN", "Amazon.com Inc.", 205.30, 203.80),
+        SimulatedStock("GOOGL", "Alphabet Inc.", 176.15, 177.00),
+        SimulatedStock("META", "Meta Platforms", 582.90, 576.40),
+        SimulatedStock("TSLA", "Tesla Inc.", 312.50, 319.80),
+        SimulatedStock("BRK.B", "Berkshire Hathaway", 462.10, 460.50),
+        SimulatedStock("JPM", "JPMorgan Chase", 238.45, 236.90),
+        SimulatedStock("V", "Visa Inc.", 308.20, 306.80),
+        SimulatedStock("MA", "Mastercard Inc.", 518.60, 515.00),
+        SimulatedStock("UNH", "UnitedHealth Group", 590.30, 594.10),
+        SimulatedStock("JNJ", "Johnson & Johnson", 154.80, 155.30),
+        SimulatedStock("XOM", "Exxon Mobil", 118.40, 117.10),
+        SimulatedStock("PG", "Procter & Gamble", 169.95, 169.10),
+        SimulatedStock("HD", "Home Depot", 402.70, 399.50),
+        SimulatedStock("COST", "Costco Wholesale", 914.20, 908.00),
+        SimulatedStock("AVGO", "Broadcom Inc.", 174.35, 171.20),
+        SimulatedStock("NFLX", "Netflix Inc.", 845.10, 838.60),
+        SimulatedStock("AMD", "Advanced Micro Devices", 142.80, 146.20)
+    )
+}
+```
+
+### `viewmodel/BrokerHubViewModel.kt`
+```kotlin
+package com.example.brokerhub.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.brokerhub.data.AssetType
+import com.example.brokerhub.data.Broker
+import com.example.brokerhub.data.BrokerData
+import com.example.brokerhub.data.SimulatedStock
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.random.Random
+
+data class CalculatorState(
+    val tradesPerMonth: String = "12",
+    val averageTradeSizeUsd: String = "1000",
+    val selectedAsset: AssetType = AssetType.STOCKS,
+    val holdingDays: String = "5"
+)
+
+data class BrokerCostResult(
+    val broker: Broker,
+    val yearlyCostUsd: Double,
+    val supportsAsset: Boolean
+)
+
+data class QuizState(
+    val experience: String = "Beginner",
+    val budget: String = "$100 – $500",
+    val whatToTrade: String = "Stocks & ETFs",
+    val country: String = "Azerbaijan",
+    val islamicSwapFree: Boolean = false,
+    val submitted: Boolean = false
+)
+
+data class LiveMarketState(
+    val spxPrice: Double = 5942.50,
+    val spxPrevClose: Double = 5918.20,
+    val spxHistory: List<Double> = listOf(
+        5918.20, 5921.40, 5920.10, 5924.80, 5928.00,
+        5926.50, 5931.10, 5935.40, 5933.80, 5939.20, 5942.50
+    ),
+    val stocks: List<SimulatedStock> = BrokerData.initialStocks
+) {
+    val spxChange: Double get() = spxPrice - spxPrevClose
+    val spxChangePercent: Double get() = (spxChange / spxPrevClose) * 100.0
+    val topMovers: List<SimulatedStock>
+        get() = stocks.sortedByDescending { abs(it.changePercent) }.take(5)
+}
+
+data class BrokerHubUiState(
+    val allBrokers: List<Broker> = BrokerData.brokers,
+    val searchQuery: String = "",
+    val onlyAzerbaijan: Boolean = false,
+    val compareBrokerAId: String = BrokerData.brokers[0].id,
+    val compareBrokerBId: String = BrokerData.brokers[2].id,
+    val calculator: CalculatorState = CalculatorState(),
+    val quiz: QuizState = QuizState(),
+    val liveMarket: LiveMarketState = LiveMarketState()
+)
+
+class BrokerHubViewModel : ViewModel() {
+
+    private val _uiState = MutableStateFlow(BrokerHubUiState())
+    val uiState: StateFlow<BrokerHubUiState> = _uiState.asStateFlow()
+
+    init {
+        startLiveSimulation()
+    }
+
+    private fun startLiveSimulation() {
+        viewModelScope.launch {
+            while (true) {
+                delay(1500L)
+                _uiState.update { current ->
+                    val live = current.liveMarket
+                    val spxMove = (Random.nextDouble() - 0.48) * 6.5
+                    val newSpx = (live.spxPrice + spxMove).coerceAtLeast(1000.0)
+                    val newHistory = (live.spxHistory + newSpx).takeLast(24)
+
+                    val updatedStocks = live.stocks.map { stock ->
+                        val pctDelta = (Random.nextDouble() - 0.49) * 0.008
+                        val newPrice = (stock.price * (1.0 + pctDelta)).coerceAtLeast(1.0)
+                        stock.copy(price = newPrice)
+                    }
+
+                    current.copy(
+                        liveMarket = live.copy(
+                            spxPrice = newSpx,
+                            spxHistory = newHistory,
+                            stocks = updatedStocks
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun updateSearchQuery(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+    }
+
+    fun toggleAzerbaijanFilter(enabled: Boolean) {
+        _uiState.update { it.copy(onlyAzerbaijan = enabled) }
+    }
+
+    fun getBrokerById(id: String): Broker {
+        return _uiState.value.allBrokers.find { it.id == id } ?: _uiState.value.allBrokers.first()
+    }
+
+    fun setCompareBrokers(brokerAId: String? = null, brokerBId: String? = null) {
+        _uiState.update { state ->
+            state.copy(
+                compareBrokerAId = brokerAId ?: state.compareBrokerAId,
+                compareBrokerBId = brokerBId ?: state.compareBrokerBId
+            )
+        }
+    }
+
+    fun updateCalculator(
+        tradesPerMonth: String? = null,
+        averageTradeSizeUsd: String? = null,
+        selectedAsset: AssetType? = null,
+        holdingDays: String? = null
+    ) {
+        _uiState.update { state ->
+            state.copy(
+                calculator = state.calculator.copy(
+                    tradesPerMonth = tradesPerMonth ?: state.calculator.tradesPerMonth,
+                    averageTradeSizeUsd = averageTradeSizeUsd ?: state.calculator.averageTradeSizeUsd,
+                    selectedAsset = selectedAsset ?: state.calculator.selectedAsset,
+                    holdingDays = holdingDays ?: state.calculator.holdingDays
+                )
+            )
+        }
+    }
+
+    fun calculateYearlyCosts(): List<BrokerCostResult> {
+        val calc = _uiState.value.calculator
+        val tradesPerMonth = calc.tradesPerMonth.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+        val tradeSize = calc.averageTradeSizeUsd.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+        val holdingDays = calc.holdingDays.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+        val yearlyTrades = tradesPerMonth * 12.0
+
+        return _uiState.value.allBrokers.map { broker ->
+            val commRate = broker.commissionPercentByAsset[calc.selectedAsset] ?: 0.001
+            val roundTripTradeCost = tradeSize * commRate * 2.0
+            val holdingCostPerTrade = if (holdingDays > 0 && calc.selectedAsset != AssetType.STOCKS) {
+                tradeSize * broker.dailyFinancingPercent * holdingDays
+            } else if (holdingDays > 0) {
+                tradeSize * (broker.dailyFinancingPercent * 0.25) * holdingDays
+            } else {
+                0.0
+            }
+            val yearlyCost = yearlyTrades * (roundTripTradeCost + holdingCostPerTrade)
+            BrokerCostResult(
+                broker = broker,
+                yearlyCostUsd = yearlyCost,
+                supportsAsset = broker.supportedAssets.contains(calc.selectedAsset)
+            )
+        }.sortedBy { it.yearlyCostUsd }
+    }
+
+    fun updateQuiz(
+        experience: String? = null,
+        budget: String? = null,
+        whatToTrade: String? = null,
+        country: String? = null,
+        islamicSwapFree: Boolean? = null,
+        submitted: Boolean? = null
+    ) {
+        _uiState.update { state ->
+            state.copy(
+                quiz = state.quiz.copy(
+                    experience = experience ?: state.quiz.experience,
+                    budget = budget ?: state.quiz.budget,
+                    whatToTrade = whatToTrade ?: state.quiz.whatToTrade,
+                    country = country ?: state.quiz.country,
+                    islamicSwapFree = islamicSwapFree ?: state.quiz.islamicSwapFree,
+                    submitted = submitted ?: state.quiz.submitted
+                )
+            )
+        }
+    }
+
+    fun getQuizTop2Brokers(): List<Pair<Broker, String>> {
+        val q = _uiState.value.quiz
+        val budgetLimit = when (q.budget) {
+            "Under $100" -> 99
+            "$100 – $500" -> 500
+            "$500 – $2,000" -> 2000
+            else -> Int.MAX_VALUE
+        }
+
+        val scored = _uiState.value.allBrokers.map { broker ->
+            var matchPoints = broker.score.toDouble()
+            val reasons = mutableListOf<String>()
+
+            if (broker.supportedCountries.contains(q.country)) {
+                matchPoints += 25
+                reasons.add("Available in ${q.country}")
+            } else {
+                matchPoints -= 40
+            }
+
+            if (broker.minDepositUsd <= budgetLimit) {
+                matchPoints += 15
+                reasons.add("Fits ${q.budget} budget")
+            } else {
+                matchPoints -= 20
+            }
+
+            if (q.islamicSwapFree) {
+                if (broker.swapFreeAvailable) {
+                    matchPoints += 20
+                    reasons.add("Swap-free option")
+                } else {
+                    matchPoints -= 25
+                }
+            }
+
+            val assetMatch = when (q.whatToTrade) {
+                "Stocks & ETFs" -> broker.supportedAssets.contains(AssetType.STOCKS)
+                "Forex" -> broker.supportedAssets.contains(AssetType.FOREX)
+                "Crypto" -> broker.supportedAssets.contains(AssetType.CRYPTO)
+                else -> broker.supportedAssets.size >= 3
+            }
+            if (assetMatch) {
+                matchPoints += 15
+                reasons.add("Supports ${q.whatToTrade}")
+            }
+
+            if (q.experience == "Beginner" && broker.minDepositUsd <= 100) {
+                matchPoints += 8
+            } else if (q.experience == "Advanced" && broker.breakdown.platforms >= 91) {
+                matchPoints += 8
+            }
+
+            Triple(broker, matchPoints, reasons.take(3).joinToString(" • "))
+        }.sortedByDescending { it.second }
+
+        return scored.take(2).map { it.first to it.third.ifBlank { it.first.bestFor } }
+    }
+}
+```
+
+### `ui/components/CommonComponents.kt`
+```kotlin
+package com.example.brokerhub.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.brokerhub.data.Broker
+import com.example.brokerhub.data.DISCLAIMER_TEXT
+import com.example.brokerhub.ui.theme.BorderGray
+import com.example.brokerhub.ui.theme.BrokerGreen
+import com.example.brokerhub.ui.theme.BrokerGreenLight
+import com.example.brokerhub.ui.theme.PureWhite
+import com.example.brokerhub.ui.theme.SoftGrayBackground
+import com.example.brokerhub.ui.theme.TextPrimary
+import com.example.brokerhub.ui.theme.TextSecondary
+
+@Composable
+fun BrokerCard(
+    broker: Broker,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = PureWhite),
+        border = BorderStroke(1.dp, BorderGray),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = broker.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary
+                    )
+                    if (broker.availableInAzerbaijan) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "AZ",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = BrokerGreen,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(BrokerGreenLight)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Min deposit: $${broker.minDepositUsd}  •  Spread: ${broker.typicalSpread}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            ScoreBadge(score = broker.score)
+        }
+    }
+}
+
+@Composable
+fun ScoreBadge(score: Int) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(BrokerGreenLight)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "$score/100",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = BrokerGreen
+        )
+    }
+}
+
+@Composable
+fun DisclaimerBanner(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(SoftGrayBackground)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Default.Info,
+            contentDescription = null,
+            tint = TextSecondary,
+            modifier = Modifier.padding(end = 8.dp)
+        )
+        Text(
+            text = DISCLAIMER_TEXT,
+            style = MaterialTheme.typography.bodySmall,
+            color = TextSecondary
+        )
+    }
+}
+
+@Composable
+fun <T> SimpleDropdownSelector(
+    label: String,
+    selectedText: String,
+    items: List<T>,
+    itemLabel: (T) -> String,
+    onItemSelected: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = TextSecondary,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+        Box {
+            OutlinedButton(
+                onClick = { expanded = true },
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, BorderGray),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = selectedText,
+                        color = TextPrimary,
+                        maxLines = 1
+                    )
+                    Icon(
+                        imageVector = Icons.Default.ArrowDropDown,
+                        contentDescription = null,
+                        tint = TextSecondary
+                    )
+                }
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                modifier = Modifier.background(PureWhite)
+            ) {
+                items.forEach { item ->
+                    DropdownMenuItem(
+                        text = { Text(itemLabel(item), color = TextPrimary) },
+                        onClick = {
+                            onItemSelected(item)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+```
+
+### `ui/screens/HomeScreen.kt`
+```kotlin
+package com.example.brokerhub.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.brokerhub.data.Broker
+import com.example.brokerhub.ui.components.BrokerCard
+import com.example.brokerhub.ui.components.DisclaimerBanner
+import com.example.brokerhub.ui.theme.BorderGray
+import com.example.brokerhub.ui.theme.BrokerGreen
+import com.example.brokerhub.ui.theme.PureWhite
+import com.example.brokerhub.ui.theme.TextPrimary
+import com.example.brokerhub.ui.theme.TextSecondary
+
+@Composable
+fun HomeScreen(
+    searchQuery: String,
+    brokers: List<Broker>,
+    onSearchChange: (String) -> Unit,
+    onBrokerClick: (String) -> Unit,
+    onCompareClick: () -> Unit
+) {
+    val filteredBrokers = if (searchQuery.isBlank()) {
+        brokers
+    } else {
+        brokers.filter {
+            it.name.contains(searchQuery, ignoreCase = true) ||
+                it.bestFor.contains(searchQuery, ignoreCase = true)
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Column {
+                Text(
+                    text = "BrokerHub",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = BrokerGreen
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Find a broker that fits your next move",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchChange,
+                    placeholder = { Text("Search brokers (e.g. Interactive Brokers, Saxo)") },
+                    leadingIcon = {
+                        Icon(Icons.Default.Search, contentDescription = "Search", tint = TextSecondary)
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = BrokerGreen,
+                        unfocusedBorderColor = BorderGray,
+                        focusedContainerColor = PureWhite,
+                        unfocusedContainerColor = PureWhite
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = onCompareClick,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, BrokerGreen),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CompareArrows,
+                        contentDescription = null,
+                        tint = BrokerGreen,
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
+                    Text("Compare 2 Brokers Side by Side", color = BrokerGreen)
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Popular Brokers",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = "${filteredBrokers.size} shown",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                }
+            }
+        }
+
+        items(filteredBrokers, key = { it.id }) { broker ->
+            BrokerCard(
+                broker = broker,
+                onClick = { onBrokerClick(broker.id) }
+            )
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(4.dp))
+            DisclaimerBanner()
+        }
+    }
+}
+```
+
+### `ui/screens/BrokersScreen.kt`
+```kotlin
+package com.example.brokerhub.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.brokerhub.data.Broker
+import com.example.brokerhub.ui.components.BrokerCard
+import com.example.brokerhub.ui.components.DisclaimerBanner
+import com.example.brokerhub.ui.theme.BorderGray
+import com.example.brokerhub.ui.theme.BrokerGreen
+import com.example.brokerhub.ui.theme.BrokerGreenLight
+import com.example.brokerhub.ui.theme.PureWhite
+import com.example.brokerhub.ui.theme.TextPrimary
+
+@Composable
+fun BrokersScreen(
+    brokers: List<Broker>,
+    onlyAzerbaijan: Boolean,
+    onToggleAzerbaijan: (Boolean) -> Unit,
+    onBrokerClick: (String) -> Unit,
+    onCompareClick: () -> Unit
+) {
+    val displayed = if (onlyAzerbaijan) {
+        brokers.filter { it.availableInAzerbaijan }
+    } else {
+        brokers
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "All Brokers",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+                    OutlinedButton(
+                        onClick = onCompareClick,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, BorderGray)
+                    ) {
+                        Icon(
+                            Icons.Default.CompareArrows,
+                            contentDescription = null,
+                            tint = BrokerGreen,
+                            modifier = Modifier.padding(end = 6.dp)
+                        )
+                        Text("Compare", color = BrokerGreen)
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                FilterChip(
+                    selected = onlyAzerbaijan,
+                    onClick = { onToggleAzerbaijan(!onlyAzerbaijan) },
+                    label = { Text("Available in Azerbaijan") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = BrokerGreenLight,
+                        selectedLabelColor = BrokerGreen,
+                        containerColor = PureWhite
+                    )
+                )
+            }
+        }
+
+        items(displayed, key = { it.id }) { broker ->
+            BrokerCard(
+                broker = broker,
+                onClick = { onBrokerClick(broker.id) }
+            )
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(4.dp))
+            DisclaimerBanner()
+        }
+    }
+}
+```
+
+### `ui/screens/BrokerDetailScreen.kt`
+```kotlin
+package com.example.brokerhub.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.brokerhub.data.Broker
+import com.example.brokerhub.ui.components.DisclaimerBanner
+import com.example.brokerhub.ui.components.ScoreBadge
+import com.example.brokerhub.ui.theme.BorderGray
+import com.example.brokerhub.ui.theme.BrokerGreen
+import com.example.brokerhub.ui.theme.BrokerGreenLight
+import com.example.brokerhub.ui.theme.PureWhite
+import com.example.brokerhub.ui.theme.SoftGrayBackground
+import com.example.brokerhub.ui.theme.TextPrimary
+import com.example.brokerhub.ui.theme.TextSecondary
+
+@Composable
+fun BrokerDetailScreen(
+    broker: Broker,
+    onCompareBroker: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Card(
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = PureWhite),
+            border = BorderStroke(1.dp, BorderGray)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = broker.name,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = broker.bestFor,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = BrokerGreen
+                        )
+                    }
+                    ScoreBadge(score = broker.score)
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = broker.overview,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Min deposit: $${broker.minDepositUsd}  •  Spread: ${broker.typicalSpread}",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = TextPrimary
+                )
+                Text(
+                    text = "Assets: ${broker.supportedAssets.joinToString(", ") { it.label }}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+            }
+        }
+
+        Card(
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = PureWhite),
+            border = BorderStroke(1.dp, BorderGray)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Score Breakdown",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimary
+                )
+                BreakdownRow("Trust (35%)", broker.breakdown.trust)
+                BreakdownRow("Fees (25%)", broker.breakdown.fees)
+                BreakdownRow("Markets (20%)", broker.breakdown.markets)
+                BreakdownRow("Support (10%)", broker.breakdown.support)
+                BreakdownRow("Platforms (10%)", broker.breakdown.platforms)
+            }
+        }
+
+        Card(
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = SoftGrayBackground),
+            border = BorderStroke(1.dp, BorderGray)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "For users in Azerbaijan",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (broker.availableInAzerbaijan) "Status: Available in Azerbaijan" else "Status: Not available in Azerbaijan",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (broker.availableInAzerbaijan) BrokerGreen else TextSecondary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = broker.azerbaijanNotes,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Islamic / Swap-free account: ${if (broker.swapFreeAvailable) "Yes" else "No"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextPrimary
+                )
+            }
+        }
+
+        Button(
+            onClick = { onCompareBroker(broker.id) },
+            colors = ButtonDefaults.buttonColors(containerColor = BrokerGreen),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Compare ${broker.name} with another broker")
+        }
+
+        DisclaimerBanner()
+    }
+}
+
+@Composable
+private fun BreakdownRow(label: String, score: Int) {
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(text = label, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+            Text(
+                text = "$score/100",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = BrokerGreen
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        LinearProgressIndicator(
+            progress = { score / 100f },
+            color = BrokerGreen,
+            trackColor = BrokerGreenLight,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(4.dp))
+        )
+    }
+}
+```
+
+### `ui/screens/CompareScreen.kt`
+```kotlin
+package com.example.brokerhub.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.example.brokerhub.data.Broker
+import com.example.brokerhub.ui.components.DisclaimerBanner
+import com.example.brokerhub.ui.components.SimpleDropdownSelector
+import com.example.brokerhub.ui.theme.BorderGray
+import com.example.brokerhub.ui.theme.BrokerGreen
+import com.example.brokerhub.ui.theme.PureWhite
+import com.example.brokerhub.ui.theme.TextPrimary
+import com.example.brokerhub.ui.theme.TextSecondary
+
+@Composable
+fun CompareScreen(
+    allBrokers: List<Broker>,
+    brokerA: Broker,
+    brokerB: Broker,
+    onSelectBrokerA: (String) -> Unit,
+    onSelectBrokerB: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text(
+            text = "Compare Brokers",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = TextPrimary
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SimpleDropdownSelector(
+                label = "Broker 1",
+                selectedText = brokerA.name,
+                items = allBrokers,
+                itemLabel = { it.name },
+                onItemSelected = { onSelectBrokerA(it.id) },
+                modifier = Modifier.weight(1f)
+            )
+            SimpleDropdownSelector(
+                label = "Broker 2",
+                selectedText = brokerB.name,
+                items = allBrokers,
+                itemLabel = { it.name },
+                onItemSelected = { onSelectBrokerB(it.id) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Card(
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = PureWhite),
+            border = BorderStroke(1.dp, BorderGray)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                CompareRow("Metric", brokerA.name, brokerB.name, isHeader = true)
+                HorizontalDivider(color = BorderGray, modifier = Modifier.padding(vertical = 8.dp))
+                CompareRow("Overall Score", "${brokerA.score}/100", "${brokerB.score}/100", highlightBetter = brokerA.score to brokerB.score)
+                CompareRow("Min Deposit", "$${brokerA.minDepositUsd}", "$${brokerB.minDepositUsd}")
+                CompareRow("Typical Spread", brokerA.typicalSpread, brokerB.typicalSpread)
+                CompareRow(
+                    "In Azerbaijan",
+                    if (brokerA.availableInAzerbaijan) "Yes" else "No",
+                    if (brokerB.availableInAzerbaijan) "Yes" else "No"
+                )
+                CompareRow(
+                    "Swap-Free",
+                    if (brokerA.swapFreeAvailable) "Yes" else "No",
+                    if (brokerB.swapFreeAvailable) "Yes" else "No"
+                )
+                CompareRow(
+                    "Assets",
+                    brokerA.supportedAssets.joinToString(", ") { it.label },
+                    brokerB.supportedAssets.joinToString(", ") { it.label }
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "Score Breakdown",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = BrokerGreen
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                CompareRow("Trust (35%)", "${brokerA.breakdown.trust}", "${brokerB.breakdown.trust}", brokerA.breakdown.trust to brokerB.breakdown.trust)
+                CompareRow("Fees (25%)", "${brokerA.breakdown.fees}", "${brokerB.breakdown.fees}", brokerA.breakdown.fees to brokerB.breakdown.fees)
+                CompareRow("Markets (20%)", "${brokerA.breakdown.markets}", "${brokerB.breakdown.markets}", brokerA.breakdown.markets to brokerB.breakdown.markets)
+                CompareRow("Support (10%)", "${brokerA.breakdown.support}", "${brokerB.breakdown.support}", brokerA.breakdown.support to brokerB.breakdown.support)
+                CompareRow("Platforms (10%)", "${brokerA.breakdown.platforms}", "${brokerB.breakdown.platforms}", brokerA.breakdown.platforms to brokerB.breakdown.platforms)
+            }
+        }
+
+        DisclaimerBanner()
+    }
+}
+
+@Composable
+private fun CompareRow(
+    label: String,
+    valueA: String,
+    valueB: String,
+    highlightBetter: Pair<Int, Int>? = null,
+    isHeader: Boolean = false
+) {
+    val aColor = when {
+        isHeader -> TextPrimary
+        highlightBetter != null && highlightBetter.first > highlightBetter.second -> BrokerGreen
+        else -> TextPrimary
+    }
+    val bColor = when {
+        isHeader -> TextPrimary
+        highlightBetter != null && highlightBetter.second > highlightBetter.first -> BrokerGreen
+        else -> TextPrimary
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (isHeader) FontWeight.Bold else FontWeight.Medium,
+            color = TextSecondary,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = valueA,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (isHeader || aColor == BrokerGreen) FontWeight.Bold else FontWeight.Normal,
+            color = aColor,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = valueB,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (isHeader || bColor == BrokerGreen) FontWeight.Bold else FontWeight.Normal,
+            color = bColor,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+```
+
+### `ui/screens/CalculatorScreen.kt`
+```kotlin
+package com.example.brokerhub.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.example.brokerhub.data.AssetType
+import com.example.brokerhub.ui.components.DisclaimerBanner
+import com.example.brokerhub.ui.theme.BorderGray
+import com.example.brokerhub.ui.theme.BrokerGreen
+import com.example.brokerhub.ui.theme.BrokerGreenLight
+import com.example.brokerhub.ui.theme.PureWhite
+import com.example.brokerhub.ui.theme.TextPrimary
+import com.example.brokerhub.ui.theme.TextSecondary
+import com.example.brokerhub.viewmodel.BrokerCostResult
+import com.example.brokerhub.viewmodel.CalculatorState
+import java.util.Locale
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CalculatorScreen(
+    state: CalculatorState,
+    results: List<BrokerCostResult>,
+    onTradesPerMonthChange: (String) -> Unit,
+    onTradeSizeChange: (String) -> Unit,
+    onAssetChange: (AssetType) -> Unit,
+    onHoldingDaysChange: (String) -> Unit,
+    onBrokerClick: (String) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Cost Calculator",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+                Text(
+                    text = "Estimate illustrative yearly trading & holding costs.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = state.tradesPerMonth,
+                        onValueChange = { onTradesPerMonthChange(it.filter(Char::isDigit)) },
+                        label = { Text("Trades / month") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = state.averageTradeSizeUsd,
+                        onValueChange = { onTradeSizeChange(it.filter(Char::isDigit)) },
+                        label = { Text("Avg trade ($)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                OutlinedTextField(
+                    value = state.holdingDays,
+                    onValueChange = { onHoldingDaysChange(it.filter(Char::isDigit)) },
+                    label = { Text("Holding period (days per trade)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text(
+                    text = "Asset Class",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = TextPrimary
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AssetType.entries.forEach { asset ->
+                        FilterChip(
+                            selected = state.selectedAsset == asset,
+                            onClick = { onAssetChange(asset) },
+                            label = { Text(asset.label) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = BrokerGreenLight,
+                                selectedLabelColor = BrokerGreen,
+                                containerColor = PureWhite
+                            )
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Estimated Yearly Cost",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimary
+                )
+            }
+        }
+
+        items(results, key = { it.broker.id }) { item ->
+            Card(
+                onClick = { onBrokerClick(item.broker.id) },
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = PureWhite),
+                border = BorderStroke(1.dp, BorderGray)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = item.broker.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = if (item.supportsAsset) {
+                                "Supports ${state.selectedAsset.label} • Score ${item.broker.score}"
+                            } else {
+                                "${state.selectedAsset.label} not directly listed (illustrative estimate)"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                    Text(
+                        text = "$${String.format(Locale.US, "%,.0f", item.yearlyCostUsd)}/yr",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = BrokerGreen
+                    )
+                }
+            }
+        }
+
+        item {
+            DisclaimerBanner()
+        }
+    }
+}
+```
+
+### `ui/screens/QuizScreen.kt`
+```kotlin
+package com.example.brokerhub.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.brokerhub.data.Broker
+import com.example.brokerhub.ui.components.BrokerCard
+import com.example.brokerhub.ui.components.DisclaimerBanner
+import com.example.brokerhub.ui.theme.BorderGray
+import com.example.brokerhub.ui.theme.BrokerGreen
+import com.example.brokerhub.ui.theme.BrokerGreenLight
+import com.example.brokerhub.ui.theme.PureWhite
+import com.example.brokerhub.ui.theme.SoftGrayBackground
+import com.example.brokerhub.ui.theme.TextPrimary
+import com.example.brokerhub.ui.theme.TextSecondary
+import com.example.brokerhub.viewmodel.QuizState
+
+@Composable
+fun QuizScreen(
+    state: QuizState,
+    top2Brokers: List<Pair<Broker, String>>,
+    onExperienceChange: (String) -> Unit,
+    onBudgetChange: (String) -> Unit,
+    onWhatToTradeChange: (String) -> Unit,
+    onCountryChange: (String) -> Unit,
+    onIslamicChange: (Boolean) -> Unit,
+    onSubmit: () -> Unit,
+    onBrokerClick: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text(
+            text = "Broker Match Quiz",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = TextPrimary
+        )
+        Text(
+            text = "Answer 5 quick questions to see your top 2 matches.",
+            style = MaterialTheme.typography.bodySmall,
+            color = TextSecondary
+        )
+
+        QuizQuestionCard(
+            title = "1. Experience",
+            options = listOf("Beginner", "Intermediate", "Advanced"),
+            selected = state.experience,
+            onSelect = onExperienceChange
+        )
+
+        QuizQuestionCard(
+            title = "2. Budget",
+            options = listOf("Under $100", "$100 – $500", "$500 – $2,000", "$2,000+"),
+            selected = state.budget,
+            onSelect = onBudgetChange
+        )
+
+        QuizQuestionCard(
+            title = "3. What to trade",
+            options = listOf("Stocks & ETFs", "Forex", "Crypto", "Multi-Asset"),
+            selected = state.whatToTrade,
+            onSelect = onWhatToTradeChange
+        )
+
+        QuizQuestionCard(
+            title = "4. Country",
+            options = listOf("Azerbaijan", "Turkey", "UAE", "USA", "UK", "Other"),
+            selected = state.country,
+            onSelect = onCountryChange
+        )
+
+        QuizQuestionCard(
+            title = "5. Islamic / swap-free account needed?",
+            options = listOf("Yes", "No"),
+            selected = if (state.islamicSwapFree) "Yes" else "No",
+            onSelect = { onIslamicChange(it == "Yes") }
+        )
+
+        Button(
+            onClick = onSubmit,
+            colors = ButtonDefaults.buttonColors(containerColor = BrokerGreen),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Show Top 2 Brokers")
+        }
+
+        if (state.submitted) {
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = SoftGrayBackground),
+                border = BorderStroke(1.dp, BorderGray)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Your Top 2 Matches",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = BrokerGreen
+                    )
+                    top2Brokers.forEachIndexed { index, (broker, reason) ->
+                        Column {
+                            Text(
+                                text = "#${index + 1} Match • $reason",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextSecondary,
+                                modifier = Modifier.padding(bottom = 4.dp)
+                            )
+                            BrokerCard(
+                                broker = broker,
+                                onClick = { onBrokerClick(broker.id) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(2.dp))
+        DisclaimerBanner()
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuizQuestionCard(
+    title: String,
+    options: List<String>,
+    selected: String,
+    onSelect: (String) -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = PureWhite),
+        border = BorderStroke(1.dp, BorderGray)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = TextPrimary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                options.forEach { option ->
+                    FilterChip(
+                        selected = option == selected,
+                        onClick = { onSelect(option) },
+                        label = { Text(option) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = BrokerGreenLight,
+                            selectedLabelColor = BrokerGreen,
+                            containerColor = PureWhite
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+```
+
+### `ui/screens/LiveScreen.kt`
+```kotlin
+package com.example.brokerhub.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.brokerhub.data.SimulatedStock
+import com.example.brokerhub.ui.components.DisclaimerBanner
+import com.example.brokerhub.ui.theme.BorderGray
+import com.example.brokerhub.ui.theme.BrokerGreen
+import com.example.brokerhub.ui.theme.BrokerGreenLight
+import com.example.brokerhub.ui.theme.LossRed
+import com.example.brokerhub.ui.theme.PureWhite
+import com.example.brokerhub.ui.theme.SoftGrayBackground
+import com.example.brokerhub.ui.theme.TextPrimary
+import com.example.brokerhub.ui.theme.TextSecondary
+import com.example.brokerhub.viewmodel.LiveMarketState
+import java.util.Locale
+
+@Composable
+fun LiveScreen(state: LiveMarketState) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(BrokerGreenLight)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "SIMULATION - Not real prices",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = BrokerGreen
+                )
+            }
+        }
+
+        item {
+            val isPositive = state.spxChange >= 0
+            val changeColor = if (isPositive) BrokerGreen else LossRed
+            val sign = if (isPositive) "+" else ""
+
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = PureWhite),
+                border = BorderStroke(1.dp, BorderGray)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "SPX (Simulated Index)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Text(
+                            text = String.format(Locale.US, "%,.2f", state.spxPrice),
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = "$sign${String.format(Locale.US, "%.2f", state.spxChange)} ($sign${String.format(Locale.US, "%.2f", state.spxChangePercent)}%)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = changeColor
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    SpxLineChart(
+                        prices = state.spxHistory,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(130.dp)
+                    )
+                }
+            }
+        }
+
+        item {
+            Text(
+                text = "Top Movers (Simulated)",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = TextPrimary
+            )
+        }
+
+        items(state.topMovers, key = { "mover_${it.symbol}" }) { stock ->
+            StockRowCard(stock = stock, highlightBackground = true)
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "20 Simulated Stocks",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = TextPrimary
+            )
+        }
+
+        items(state.stocks, key = { it.symbol }) { stock ->
+            StockRowCard(stock = stock, highlightBackground = false)
+        }
+
+        item {
+            DisclaimerBanner()
+        }
+    }
+}
+
+@Composable
+private fun SpxLineChart(
+    prices: List<Double>,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        if (prices.size < 2) return@Canvas
+        val minPrice = prices.minOrNull() ?: 0.0
+        val maxPrice = prices.maxOrNull() ?: 1.0
+        val range = (maxPrice - minPrice).takeIf { it > 0.01 } ?: 1.0
+
+        drawLine(
+            color = BorderGray,
+            start = Offset(0f, size.height * 0.5f),
+            end = Offset(size.width, size.height * 0.5f),
+            strokeWidth = 1.dp.toPx()
+        )
+
+        val stepX = size.width / (prices.size - 1)
+        val path = Path()
+        prices.forEachIndexed { index, price ->
+            val x = index * stepX
+            val normalizedY = ((price - minPrice) / range).toFloat()
+            val y = size.height - (normalizedY * size.height * 0.85f + size.height * 0.075f)
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+
+        drawPath(
+            path = path,
+            color = BrokerGreen,
+            style = Stroke(
+                width = 2.5.dp.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+        )
+    }
+}
+
+@Composable
+private fun StockRowCard(
+    stock: SimulatedStock,
+    highlightBackground: Boolean
+) {
+    val isUp = stock.change >= 0
+    val color = if (isUp) BrokerGreen else LossRed
+    val sign = if (isUp) "+" else ""
+
+    Card(
+        shape = RoundedCornerShape(10.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (highlightBackground) SoftGrayBackground else PureWhite
+        ),
+        border = BorderStroke(1.dp, BorderGray)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    text = stock.symbol,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+                Text(
+                    text = stock.name,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = "$${String.format(Locale.US, "%.2f", stock.price)}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimary
+                )
+                Text(
+                    text = "$sign${String.format(Locale.US, "%.2f", stock.changePercent)}%",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = color
+                )
+            }
+        }
+    }
+}
+```
+
+### `navigation/BrokerHubNav.kt`
+```kotlin
+package com.example.brokerhub.navigation
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.example.brokerhub.ui.screens.BrokerDetailScreen
+import com.example.brokerhub.ui.screens.BrokersScreen
+import com.example.brokerhub.ui.screens.CalculatorScreen
+import com.example.brokerhub.ui.screens.CompareScreen
+import com.example.brokerhub.ui.screens.HomeScreen
+import com.example.brokerhub.ui.screens.LiveScreen
+import com.example.brokerhub.ui.screens.QuizScreen
+import com.example.brokerhub.ui.theme.BrokerGreen
+import com.example.brokerhub.ui.theme.BrokerGreenLight
+import com.example.brokerhub.ui.theme.PureWhite
+import com.example.brokerhub.ui.theme.TextPrimary
+import com.example.brokerhub.ui.theme.TextSecondary
+import com.example.brokerhub.viewmodel.BrokerHubViewModel
+
+sealed class Screen(val route: String, val label: String, val icon: ImageVector? = null) {
+    data object Home : Screen("home", "Home", Icons.Default.Home)
+    data object Brokers : Screen("brokers", "Brokers", Icons.Default.Business)
+    data object Calculator : Screen("calculator", "Calculator", Icons.Default.Calculate)
+    data object Quiz : Screen("quiz", "Quiz", Icons.Default.Quiz)
+    data object Live : Screen("live", "Live", Icons.Default.ShowChart)
+    data object Compare : Screen("compare", "Compare Brokers")
+    data object BrokerDetail : Screen("broker_detail/{brokerId}", "Broker Detail") {
+        fun createRoute(brokerId: String) = "broker_detail/$brokerId"
+    }
+}
+
+private val bottomNavItems = listOf(
+    Screen.Home,
+    Screen.Brokers,
+    Screen.Calculator,
+    Screen.Quiz,
+    Screen.Live
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BrokerHubApp(viewModel: BrokerHubViewModel = viewModel()) {
+    val navController = rememberNavController()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+
+    val showBottomBar = bottomNavItems.any { it.route == currentRoute }
+
+    Scaffold(
+        containerColor = PureWhite,
+        topBar = {
+            if (!showBottomBar) {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = if (currentRoute == Screen.Compare.route) "Compare Brokers" else "Broker Detail",
+                            color = TextPrimary
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { navController.popBackStack() }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = TextPrimary
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = PureWhite)
+                )
+            }
+        },
+        bottomBar = {
+            if (showBottomBar) {
+                NavigationBar(containerColor = PureWhite) {
+                    bottomNavItems.forEach { item ->
+                        val selected = currentRoute == item.route
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                navController.navigate(item.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = {
+                                item.icon?.let { Icon(it, contentDescription = item.label) }
+                            },
+                            label = { Text(item.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = BrokerGreen,
+                                selectedTextColor = BrokerGreen,
+                                indicatorColor = BrokerGreenLight,
+                                unselectedIconColor = TextSecondary,
+                                unselectedTextColor = TextSecondary
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = Screen.Home.route,
+            modifier = Modifier.padding(innerPadding)
+        ) {
+            composable(Screen.Home.route) {
+                HomeScreen(
+                    searchQuery = uiState.searchQuery,
+                    brokers = uiState.allBrokers,
+                    onSearchChange = viewModel::updateSearchQuery,
+                    onBrokerClick = { id ->
+                        navController.navigate(Screen.BrokerDetail.createRoute(id))
+                    },
+                    onCompareClick = { navController.navigate(Screen.Compare.route) }
+                )
+            }
+
+            composable(Screen.Brokers.route) {
+                BrokersScreen(
+                    brokers = uiState.allBrokers,
+                    onlyAzerbaijan = uiState.onlyAzerbaijan,
+                    onToggleAzerbaijan = viewModel::toggleAzerbaijanFilter,
+                    onBrokerClick = { id ->
+                        navController.navigate(Screen.BrokerDetail.createRoute(id))
+                    },
+                    onCompareClick = { navController.navigate(Screen.Compare.route) }
+                )
+            }
+
+            composable(
+                route = Screen.BrokerDetail.route,
+                arguments = listOf(navArgument("brokerId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val brokerId = backStackEntry.arguments?.getString("brokerId") ?: uiState.allBrokers.first().id
+                val broker = viewModel.getBrokerById(brokerId)
+                BrokerDetailScreen(
+                    broker = broker,
+                    onCompareBroker = { selectedId ->
+                        val secondId = uiState.allBrokers.firstOrNull { it.id != selectedId }?.id ?: selectedId
+                        viewModel.setCompareBrokers(brokerAId = selectedId, brokerBId = secondId)
+                        navController.navigate(Screen.Compare.route)
+                    }
+                )
+            }
+
+            composable(Screen.Compare.route) {
+                CompareScreen(
+                    allBrokers = uiState.allBrokers,
+                    brokerA = viewModel.getBrokerById(uiState.compareBrokerAId),
+                    brokerB = viewModel.getBrokerById(uiState.compareBrokerBId),
+                    onSelectBrokerA = { viewModel.setCompareBrokers(brokerAId = it) },
+                    onSelectBrokerB = { viewModel.setCompareBrokers(brokerBId = it) }
+                )
+            }
+
+            composable(Screen.Calculator.route) {
+                CalculatorScreen(
+                    state = uiState.calculator,
+                    results = viewModel.calculateYearlyCosts(),
+                    onTradesPerMonthChange = { viewModel.updateCalculator(tradesPerMonth = it) },
+                    onTradeSizeChange = { viewModel.updateCalculator(averageTradeSizeUsd = it) },
+                    onAssetChange = { viewModel.updateCalculator(selectedAsset = it) },
+                    onHoldingDaysChange = { viewModel.updateCalculator(holdingDays = it) },
+                    onBrokerClick = { id ->
+                        navController.navigate(Screen.BrokerDetail.createRoute(id))
+                    }
+                )
+            }
+
+            composable(Screen.Quiz.route) {
+                QuizScreen(
+                    state = uiState.quiz,
+                    top2Brokers = viewModel.getQuizTop2Brokers(),
+                    onExperienceChange = { viewModel.updateQuiz(experience = it) },
+                    onBudgetChange = { viewModel.updateQuiz(budget = it) },
+                    onWhatToTradeChange = { viewModel.updateQuiz(whatToTrade = it) },
+                    onCountryChange = { viewModel.updateQuiz(country = it) },
+                    onIslamicChange = { viewModel.updateQuiz(islamicSwapFree = it) },
+                    onSubmit = { viewModel.updateQuiz(submitted = true) },
+                    onBrokerClick = { id ->
+                        navController.navigate(Screen.BrokerDetail.createRoute(id))
+                    }
+                )
+            }
+
+            composable(Screen.Live.route) {
+                LiveScreen(state = uiState.liveMarket)
+            }
+        }
+    }
+}
+```
+
+### `MainActivity.kt`
+```kotlin
+package com.example.brokerhub
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import com.example.brokerhub.navigation.BrokerHubApp
+import com.example.brokerhub.ui.theme.BrokerHubTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            BrokerHubTheme {
+                BrokerHubApp()
+            }
+        }
+    }
+}
+```
