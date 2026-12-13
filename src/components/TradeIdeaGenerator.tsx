@@ -109,7 +109,10 @@ export function TradeIdeaGenerator({
     'TOP5'
   );
   const [batchOffset, setBatchOffset] = useState(0);
-  const [openTooltipSymbol, setOpenTooltipSymbol] = useState<string | null>(
+  const [hoveredTooltipSymbol, setHoveredTooltipSymbol] = useState<string | null>(
+    null
+  );
+  const [pinnedTooltipSymbol, setPinnedTooltipSymbol] = useState<string | null>(
     null
   );
 
@@ -290,7 +293,8 @@ export function TradeIdeaGenerator({
   }
 
   const handleGenerateNext = () => {
-    setOpenTooltipSymbol(null);
+    setHoveredTooltipSymbol(null);
+    setPinnedTooltipSymbol(null);
     setBatchOffset((prev) => prev + 1);
   };
 
@@ -414,7 +418,9 @@ export function TradeIdeaGenerator({
         {displayedIdeas.map((idea) => {
           const { stock } = idea;
           const isStarred = starredSet.has(stock.symbol);
-          const isTooltipOpen = openTooltipSymbol === stock.symbol;
+          const isTooltipOpen =
+            pinnedTooltipSymbol === stock.symbol ||
+            hoveredTooltipSymbol === stock.symbol;
           const is1dUp = idea.dailyChangePercent >= 0;
           const is7dUp = idea.change7dPercent >= 0;
           const sign1d = is1dUp ? '+' : '';
@@ -523,9 +529,9 @@ export function TradeIdeaGenerator({
 
                 <div
                   className="relative"
-                  onMouseEnter={() => setOpenTooltipSymbol(stock.symbol)}
+                  onMouseEnter={() => setHoveredTooltipSymbol(stock.symbol)}
                   onMouseLeave={() =>
-                    setOpenTooltipSymbol((curr) =>
+                    setHoveredTooltipSymbol((curr) =>
                       curr === stock.symbol ? null : curr
                     )
                   }
@@ -533,16 +539,18 @@ export function TradeIdeaGenerator({
                   <button
                     type="button"
                     onClick={() =>
-                      setOpenTooltipSymbol((curr) =>
+                      setPinnedTooltipSymbol((curr) =>
                         curr === stock.symbol ? null : stock.symbol
                       )
                     }
-                    onFocus={() => setOpenTooltipSymbol(stock.symbol)}
-                    onBlur={() =>
-                      setOpenTooltipSymbol((curr) =>
+                    onBlur={() => {
+                      setHoveredTooltipSymbol((curr) =>
                         curr === stock.symbol ? null : curr
-                      )
-                    }
+                      );
+                      setPinnedTooltipSymbol((curr) =>
+                        curr === stock.symbol ? null : curr
+                      );
+                    }}
                     aria-expanded={isTooltipOpen}
                     aria-describedby={`idea-tooltip-${stock.symbol}`}
                     className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2E6EA] bg-white px-2.5 text-xs font-semibold text-[#121820] hover:border-[#0B6B4A]/40 hover:text-[#0B6B4A] transition-colors focus-visible:outline-2 focus-visible:outline-[#0B6B4A]"
