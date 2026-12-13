@@ -9,18 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { TradeSide } from '../data/brokers';
-
-export interface JournalEquityPoint {
-  stepKey: string;
-  label: string;
-  symbol: string | null;
-  side: TradeSide | null;
-  tradeDate: string | null;
-  tradePnlUsd: number;
-  tradePnlPercent: number;
-  cumulativePnlUsd: number;
-}
+import { JournalEquityPoint } from '../data/brokers';
 
 interface TradeJournalPerformanceChartProps {
   data: JournalEquityPoint[];
@@ -62,9 +51,9 @@ function CustomPerformanceTooltip({ active, payload }: CustomTooltipProps) {
 
   if (!point.symbol) {
     return (
-      <div className="rounded-lg border border-[#E2E6EA] bg-white px-3.5 py-2.5 shadow-sm">
-        <p className="text-xs font-medium text-[#5A6573]">Starting Baseline</p>
-        <p className="mt-0.5 font-mono-num text-sm font-bold text-[#121820]">
+      <div className="rounded-lg border border-[#2B384B] bg-[#161D28] px-3.5 py-2.5 shadow-lg">
+        <p className="text-xs font-medium text-[#94A3B8]">Starting Baseline</p>
+        <p className="mt-0.5 font-mono-num text-sm font-bold text-[#F1F5F9]">
           $0.00
         </p>
       </div>
@@ -75,17 +64,23 @@ function CustomPerformanceTooltip({ active, payload }: CustomTooltipProps) {
   const isCumWin = point.cumulativePnlUsd >= 0;
 
   return (
-    <div className="rounded-lg border border-[#E2E6EA] bg-white px-3.5 py-2.5 shadow-sm space-y-1.5">
-      <div className="flex items-center gap-1.5 text-xs text-[#5A6573]">
-        <span className="font-mono-num font-semibold text-[#121820]">
+    <div className="rounded-lg border border-[#2B384B] bg-[#161D28] px-3.5 py-2.5 shadow-lg space-y-1.5">
+      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#94A3B8]">
+        <span className="font-mono-num font-semibold text-[#F1F5F9]">
           {point.label}
         </span>
         <span aria-hidden="true">·</span>
-        <span className="font-display font-bold text-[#121820]">
+        <span className="font-display font-bold text-[#F1F5F9]">
           {point.symbol}
         </span>
         <span aria-hidden="true">·</span>
         <span>{point.side === 'LONG' ? 'Long' : 'Short'}</span>
+        {point.strategy && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="text-[#38BDF8]">{point.strategy}</span>
+          </>
+        )}
         {point.tradeDate && (
           <>
             <span aria-hidden="true">·</span>
@@ -95,10 +90,10 @@ function CustomPerformanceTooltip({ active, payload }: CustomTooltipProps) {
       </div>
 
       <div className="flex items-center justify-between gap-4 font-mono-num text-xs">
-        <span className="text-[#5A6573]">Trade P&amp;L</span>
+        <span className="text-[#94A3B8]">Net Trade P&amp;L</span>
         <span
           className={`font-semibold ${
-            isTradeWin ? 'text-[#0B6B4A]' : 'text-[#C62828]'
+            isTradeWin ? 'text-[#34D399]' : 'text-[#FB7185]'
           }`}
         >
           {formatSignedUsd(point.tradePnlUsd)} (
@@ -107,11 +102,11 @@ function CustomPerformanceTooltip({ active, payload }: CustomTooltipProps) {
         </span>
       </div>
 
-      <div className="flex items-center justify-between gap-4 border-t border-[#E2E6EA] pt-1 font-mono-num text-xs">
-        <span className="text-[#5A6573]">Cumulative P&amp;L</span>
+      <div className="flex items-center justify-between gap-4 border-t border-[#1E293B] pt-1 font-mono-num text-xs">
+        <span className="text-[#94A3B8]">Cumulative Equity</span>
         <span
           className={`font-bold ${
-            isCumWin ? 'text-[#0B6B4A]' : 'text-[#C62828]'
+            isCumWin ? 'text-[#34D399]' : 'text-[#FB7185]'
           }`}
         >
           {formatSignedUsd(point.cumulativePnlUsd)}
@@ -142,45 +137,45 @@ export function TradeJournalPerformanceChart({
   return (
     <section
       aria-label="Performance Overview"
-      className="rounded-xl border border-[#E2E6EA] bg-white overflow-hidden"
+      className="rounded-xl border border-[#1E293B] bg-[#11161F] overflow-hidden"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E6EA] bg-[#F7F8FA] px-5 py-3">
-        <h2 className="font-display text-sm font-semibold text-[#121820]">
-          Performance Overview
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E293B] bg-[#161D28] px-5 py-3">
+        <h2 className="font-display text-sm font-semibold text-[#F1F5F9]">
+          Performance Overview &amp; Equity Curve
         </h2>
-        <p className="font-mono-num text-xs text-[#5A6573]">
+        <p className="font-mono-num text-xs text-[#94A3B8]">
           {tradeCount > 0 ? (
             <>
-              Cumulative Gain/Loss ({tradeCount}{' '}
+              Net Cumulative P&amp;L ({tradeCount}{' '}
               {tradeCount === 1 ? 'trade' : 'trades'}){' '}
-              <span className="text-[#CBD2D9]" aria-hidden="true">
+              <span className="text-[#64748B]" aria-hidden="true">
                 ·
               </span>{' '}
               <strong
                 className={`font-semibold ${
-                  totalPnlUsd >= 0 ? 'text-[#0B6B4A]' : 'text-[#C62828]'
+                  totalPnlUsd >= 0 ? 'text-[#34D399]' : 'text-[#FB7185]'
                 }`}
               >
                 {formatSignedUsd(totalPnlUsd)}
               </strong>
             </>
           ) : (
-            'Cumulative Gain/Loss Curve'
+            'Cumulative Net Equity Curve'
           )}
         </p>
       </div>
 
       <div className="p-5">
         {tradeCount === 0 ? (
-          <div className="flex h-52 flex-col items-center justify-center rounded-lg border border-dashed border-[#CBD2D9] bg-[#F7F8FA]/50 px-4 text-center">
+          <div className="flex h-52 flex-col items-center justify-center rounded-lg border border-dashed border-[#2B384B] bg-[#0A0E14] px-4 text-center">
             <TrendingUp
-              className="h-6 w-6 text-[#9AA5B1]"
+              className="h-6 w-6 text-[#64748B]"
               aria-hidden="true"
             />
-            <p className="mt-2.5 font-display text-sm font-semibold text-[#121820]">
+            <p className="mt-2.5 font-display text-sm font-semibold text-[#F1F5F9]">
               No cumulative performance data yet
             </p>
-            <p className="mt-1 max-w-md text-xs text-[#5A6573] leading-relaxed">
+            <p className="mt-1 max-w-md text-xs text-[#94A3B8] leading-relaxed">
               Log your first simulated trade below to plot cumulative gain/loss over your chronological trade sequence.
             </p>
           </div>
@@ -199,18 +194,18 @@ export function TradeJournalPerformanceChart({
                     x2="0"
                     y2="1"
                   >
-                    <stop offset="0%" stopColor="#0B6B4A" stopOpacity={0.2} />
+                    <stop offset="0%" stopColor="#10B981" stopOpacity={0.25} />
                     <stop
                       offset={zeroOffset}
-                      stopColor="#0B6B4A"
-                      stopOpacity={0.03}
+                      stopColor="#10B981"
+                      stopOpacity={0.04}
                     />
                     <stop
                       offset={zeroOffset}
-                      stopColor="#C62828"
-                      stopOpacity={0.03}
+                      stopColor="#F43F5E"
+                      stopOpacity={0.04}
                     />
-                    <stop offset="100%" stopColor="#C62828" stopOpacity={0.2} />
+                    <stop offset="100%" stopColor="#F43F5E" stopOpacity={0.25} />
                   </linearGradient>
                   <linearGradient
                     id="journalCumulativeStroke"
@@ -219,14 +214,14 @@ export function TradeJournalPerformanceChart({
                     x2="0"
                     y2="1"
                   >
-                    <stop offset="0%" stopColor="#0B6B4A" />
-                    <stop offset={zeroOffset} stopColor="#0B6B4A" />
-                    <stop offset={zeroOffset} stopColor="#C62828" />
-                    <stop offset="100%" stopColor="#C62828" />
+                    <stop offset="0%" stopColor="#10B981" />
+                    <stop offset={zeroOffset} stopColor="#10B981" />
+                    <stop offset={zeroOffset} stopColor="#F43F5E" />
+                    <stop offset="100%" stopColor="#F43F5E" />
                   </linearGradient>
                 </defs>
                 <CartesianGrid
-                  stroke="#E2E6EA"
+                  stroke="#1E293B"
                   strokeDasharray="3 3"
                   vertical={false}
                 />
@@ -234,10 +229,10 @@ export function TradeJournalPerformanceChart({
                   dataKey="label"
                   tick={{
                     fontSize: 11,
-                    fill: '#5A6573',
+                    fill: '#94A3B8',
                     fontFamily: 'JetBrains Mono, monospace',
                   }}
-                  axisLine={{ stroke: '#E2E6EA' }}
+                  axisLine={{ stroke: '#1E293B' }}
                   tickLine={false}
                   minTickGap={20}
                 />
@@ -246,7 +241,7 @@ export function TradeJournalPerformanceChart({
                   tickFormatter={formatAxisUsd}
                   tick={{
                     fontSize: 11,
-                    fill: '#5A6573',
+                    fill: '#94A3B8',
                     fontFamily: 'JetBrains Mono, monospace',
                   }}
                   axisLine={false}
@@ -256,7 +251,7 @@ export function TradeJournalPerformanceChart({
                 <Tooltip content={<CustomPerformanceTooltip />} />
                 <ReferenceLine
                   y={0}
-                  stroke="#9AA5B1"
+                  stroke="#475569"
                   strokeDasharray="4 4"
                 />
                 <Area
@@ -283,17 +278,17 @@ export function TradeJournalPerformanceChart({
                     }
                     const point = dotProps.payload;
                     const strokeColor = !point?.symbol
-                      ? '#5A6573'
+                      ? '#94A3B8'
                       : point.cumulativePnlUsd >= 0
-                      ? '#0B6B4A'
-                      : '#C62828';
+                      ? '#10B981'
+                      : '#F43F5E';
                     return (
                       <circle
                         key={point?.stepKey ?? dotProps.index}
                         cx={dotProps.cx}
                         cy={dotProps.cy}
                         r={3.5}
-                        fill="#FFFFFF"
+                        fill="#0A0E14"
                         stroke={strokeColor}
                         strokeWidth={2}
                       />
@@ -301,8 +296,8 @@ export function TradeJournalPerformanceChart({
                   }}
                   activeDot={{
                     r: 5,
-                    fill: totalPnlUsd >= 0 ? '#0B6B4A' : '#C62828',
-                    stroke: '#FFFFFF',
+                    fill: totalPnlUsd >= 0 ? '#10B981' : '#F43F5E',
+                    stroke: '#0A0E14',
                     strokeWidth: 2,
                   }}
                 />

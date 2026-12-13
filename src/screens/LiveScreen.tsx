@@ -1,15 +1,26 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  BarChart2,
   Bell,
   BellOff,
   BellRing,
+  BookmarkPlus,
   CheckCircle2,
+  Clock,
+  Download,
   History,
+  Layers,
   Pause,
   Play,
   RefreshCw,
+  Search,
   Star,
+  Trash2,
   TrendingDown,
   TrendingUp,
   Volume2,
@@ -25,16 +36,36 @@ import {
   StockSector,
   getStockSector,
 } from '../data/brokers';
+import {
+  DEFAULT_SCREENER_FILTERS,
+  DividendFilter,
+  MarketCapFilter,
+  MomentumFilter,
+  MovingAvgFilter,
+  PriceChange1dFilter,
+  RsiFilter,
+  RvolFilter,
+  SavedScreenerPreset,
+  ScreenerFilters,
+  ScreenerSortKey,
+  SortDirection,
+  VolatilityFilter,
+  VolumeFilter,
+  buildScreenerCsv,
+  filterScreenerStocks,
+  sortScreenerStocks,
+} from '../lib/screenerEngine';
 import { CorrelationMatrix } from '../components/CorrelationMatrix';
 import { DisclaimerBanner } from '../components/DisclaimerBanner';
+import { ExplainableResearchPanel } from '../components/ExplainableResearchPanel';
 import { MarketCalendar } from '../components/MarketCalendar';
 import { MarketNews } from '../components/MarketNews';
 import { NotificationHistoryModal } from '../components/NotificationHistoryModal';
 import { SpxHistoryChart } from '../components/SpxHistoryChart';
 import { SpxLineChart } from '../components/SpxLineChart';
+import { StockAnalysisModal } from '../components/StockAnalysisModal';
 import { StockComparisonChart } from '../components/StockComparisonChart';
 import { StockSparkline } from '../components/StockSparkline';
-import { TradeIdeaGenerator } from '../components/TradeIdeaGenerator';
 
 interface LiveScreenProps {
   marketData: MarketSnapshot | null;
@@ -59,6 +90,8 @@ interface LiveScreenProps {
   onClearNotificationHistory: () => void;
 }
 
+const PRESET_STORAGE_KEY = 'brokerhub_screener_presets_v2';
+
 function getStockChange(stock: MarketStock) {
   const change = stock.price - stock.previousClose;
   const changePercent =
@@ -69,70 +102,16 @@ function getStockChange(stock: MarketStock) {
 function formatMarketState(state: string): string {
   switch (state) {
     case 'REGULAR':
-      return 'Market Open';
+      return 'Regular Session Open';
     case 'PRE':
-      return 'Pre-Market';
+      return 'Pre-Market Session';
     case 'POST':
-      return 'After-Hours';
+      return 'After-Hours Session';
     case 'CLOSED':
       return 'Market Closed';
     default:
       return 'Market Feed';
   }
-}
-
-type MarketCapRange = 'ALL' | 'mega' | 'large' | 'under500b';
-type VolumeRange = 'ALL' | 'under5m' | '5m_25m' | '25m_plus';
-type DividendYieldRange = 'ALL' | 'none' | 'low_mod' | 'high';
-
-function matchesMarketCapRange(
-  marketCapUsd: number | null | undefined,
-  range: MarketCapRange
-): boolean {
-  if (range === 'ALL') return true;
-  if (typeof marketCapUsd !== 'number' || !Number.isFinite(marketCapUsd)) {
-    return false;
-  }
-  if (range === 'mega') return marketCapUsd >= 1_000_000_000_000;
-  if (range === 'large') {
-    return (
-      marketCapUsd >= 500_000_000_000 && marketCapUsd < 1_000_000_000_000
-    );
-  }
-  return marketCapUsd < 500_000_000_000;
-}
-
-function matchesVolumeRange(
-  dailyVolume: number | null | undefined,
-  range: VolumeRange
-): boolean {
-  if (range === 'ALL') return true;
-  if (typeof dailyVolume !== 'number' || !Number.isFinite(dailyVolume)) {
-    return false;
-  }
-  if (range === 'under5m') return dailyVolume < 5_000_000;
-  if (range === '5m_25m') {
-    return dailyVolume >= 5_000_000 && dailyVolume <= 25_000_000;
-  }
-  return dailyVolume > 25_000_000;
-}
-
-function matchesDividendRange(
-  dividendYieldPercent: number | null | undefined,
-  range: DividendYieldRange
-): boolean {
-  if (range === 'ALL') return true;
-  if (
-    typeof dividendYieldPercent !== 'number' ||
-    !Number.isFinite(dividendYieldPercent)
-  ) {
-    return false;
-  }
-  if (range === 'none') return dividendYieldPercent === 0;
-  if (range === 'low_mod') {
-    return dividendYieldPercent > 0 && dividendYieldPercent <= 1.5;
-  }
-  return dividendYieldPercent > 1.5;
 }
 
 function formatMarketCap(usd: number): string {
@@ -166,70 +145,61 @@ function getHeatmapTileStyle(
   changePercent: number,
   maxAbsChange: number
 ): HeatmapTileStyle {
-  const ratio = maxAbsChange > 0 ? Math.min(1, Math.abs(changePercent) / maxAbsChange) : 0;
+  const ratio =
+    maxAbsChange > 0 ? Math.min(1, Math.abs(changePercent) / maxAbsChange) : 0;
 
   if (changePercent >= 0) {
-    if (ratio >= 0.75) {
+    if (ratio >= 0.7) {
       return {
-        container: 'bg-[#08543A] border-[#06422D] text-white hover:bg-[#074832]',
-        secondary: 'text-white/85',
+        container:
+          'bg-[#065F46] border-[#10B981]/60 text-white hover:bg-[#047857]',
+        secondary: 'text-emerald-100/80',
         change: 'text-white',
         star: 'fill-[#FBBF24] text-[#FBBF24]',
       };
     }
-    if (ratio >= 0.5) {
+    if (ratio >= 0.35) {
       return {
-        container: 'bg-[#147A56] border-[#0E6445] text-white hover:bg-[#116A4B]',
-        secondary: 'text-white/85',
-        change: 'text-white',
+        container:
+          'bg-[#10B981]/20 border-[#10B981]/40 text-[#F1F5F9] hover:bg-[#10B981]/28',
+        secondary: 'text-[#94A3B8]',
+        change: 'text-[#34D399]',
         star: 'fill-[#FBBF24] text-[#FBBF24]',
-      };
-    }
-    if (ratio >= 0.25) {
-      return {
-        container: 'bg-[#CBEAD9] border-[#96D5B4] text-[#0D2E20] hover:bg-[#BBE3CE]',
-        secondary: 'text-[#285340]',
-        change: 'text-[#08543A]',
-        star: 'fill-[#F59E0B] text-[#D97706]',
       };
     }
     return {
-      container: 'bg-[#ECF7F2] border-[#C6E6D7] text-[#121820] hover:bg-[#E0F2EA]',
-      secondary: 'text-[#425260]',
-      change: 'text-[#0B6B4A]',
-      star: 'fill-[#F59E0B] text-[#D97706]',
+      container:
+        'bg-[#10B981]/10 border-[#1E293B] text-[#F1F5F9] hover:border-[#10B981]/40',
+      secondary: 'text-[#94A3B8]',
+      change: 'text-[#34D399]',
+      star: 'fill-[#FBBF24] text-[#FBBF24]',
     };
   }
 
-  if (ratio >= 0.75) {
+  if (ratio >= 0.7) {
     return {
-      container: 'bg-[#8E1919] border-[#731313] text-white hover:bg-[#7A1515]',
-      secondary: 'text-white/85',
+      container:
+        'bg-[#881337] border-[#F43F5E]/60 text-white hover:bg-[#9F1239]',
+      secondary: 'text-rose-100/80',
       change: 'text-white',
       star: 'fill-[#FBBF24] text-[#FBBF24]',
     };
   }
-  if (ratio >= 0.5) {
+  if (ratio >= 0.35) {
     return {
-      container: 'bg-[#C62828] border-[#A61E1E] text-white hover:bg-[#B32222]',
-      secondary: 'text-white/85',
-      change: 'text-white',
+      container:
+        'bg-[#F43F5E]/20 border-[#F43F5E]/40 text-[#F1F5F9] hover:bg-[#F43F5E]/28',
+      secondary: 'text-[#94A3B8]',
+      change: 'text-[#FB7185]',
       star: 'fill-[#FBBF24] text-[#FBBF24]',
-    };
-  }
-  if (ratio >= 0.25) {
-    return {
-      container: 'bg-[#FDE0E0] border-[#FCA5A5] text-[#450A0A] hover:bg-[#FCD2D2]',
-      secondary: 'text-[#7F1D1D]',
-      change: 'text-[#991B1B]',
-      star: 'fill-[#F59E0B] text-[#D97706]',
     };
   }
   return {
-    container: 'bg-[#FEF2F2] border-[#FECACA] text-[#121820] hover:bg-[#FDE7E7]',
-    secondary: 'text-[#5A6573]',
-    change: 'text-[#B91C1C]',
-    star: 'fill-[#F59E0B] text-[#D97706]',
+    container:
+      'bg-[#F43F5E]/10 border-[#1E293B] text-[#F1F5F9] hover:border-[#F43F5E]/40',
+    secondary: 'text-[#94A3B8]',
+    change: 'text-[#FB7185]',
+    star: 'fill-[#FBBF24] text-[#FBBF24]',
   };
 }
 
@@ -237,9 +207,15 @@ interface StockRowProps {
   stock: MarketStock;
   isStarred: boolean;
   onToggleStar: (symbol: string) => void;
+  onInspect: (stock: MarketStock) => void;
 }
 
-function StockRow({ stock, isStarred, onToggleStar }: StockRowProps) {
+function StockRow({
+  stock,
+  isStarred,
+  onToggleStar,
+  onInspect,
+}: StockRowProps) {
   const { change, changePercent } = getStockChange(stock);
   const isUp = change >= 0;
   const sign = isUp ? '+' : '';
@@ -265,9 +241,13 @@ function StockRow({ stock, isStarred, onToggleStar }: StockRowProps) {
     Number.isFinite(stock.dailyVolume) &&
     stock.dailyVolume > 0;
 
+  const rsi14 = stock.analytics?.rsi14 ?? null;
+  const rvol = stock.analytics?.relativeVolume ?? null;
+  const annVol = stock.analytics?.annualizedVolatilityPercent ?? null;
+
   return (
-    <tr className="border-t border-[#E2E6EA] hover:bg-[#F7F8FA]/60 transition-colors">
-      <td className="py-1.5 pl-3 pr-1 text-center">
+    <tr className="border-t border-[#1E293B] hover:bg-[#161D28]/70 transition-colors">
+      <td className="py-2 pl-3 pr-1 text-center">
         <button
           type="button"
           onClick={() => onToggleStar(stock.symbol)}
@@ -277,114 +257,152 @@ function StockRow({ stock, isStarred, onToggleStar }: StockRowProps) {
               ? `Remove ${stock.symbol} from watchlist`
               : `Add ${stock.symbol} to watchlist`
           }
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg transition-colors hover:bg-[#F7F8FA] focus-visible:outline-2 focus-visible:outline-[#0B6B4A]"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[#0A0E14]"
         >
           <Star
             className={`h-4 w-4 transition-colors ${
               isStarred
-                ? 'fill-[#F59E0B] text-[#D97706]'
-                : 'text-[#9AA5B1] hover:text-[#5A6573]'
+                ? 'fill-[#FBBF24] text-[#FBBF24]'
+                : 'text-[#64748B] hover:text-[#94A3B8]'
             }`}
             aria-hidden="true"
           />
         </button>
       </td>
-      <td className="py-2.5 px-3 font-display text-sm font-bold text-[#121820]">
-        {stock.symbol}
+      <td className="py-2.5 px-3">
+        <button
+          type="button"
+          onClick={() => onInspect(stock)}
+          className="text-left group"
+          title={`Inspect ${stock.symbol} full technical indicators`}
+        >
+          <span className="font-display text-sm font-bold text-[#F1F5F9] group-hover:text-[#34D399] transition-colors block">
+            {stock.symbol}
+          </span>
+          <span className="text-[11px] text-[#64748B] truncate block max-w-[145px]">
+            {stock.name}
+          </span>
+        </button>
       </td>
-      <td className="py-2.5 px-4 text-sm text-[#5A6573]">{stock.name}</td>
-      <td className="py-2.5 px-3 text-xs font-medium text-[#5A6573] whitespace-nowrap">
+      <td className="py-2.5 px-2.5 text-xs font-medium text-[#94A3B8] whitespace-nowrap">
         {sector}
       </td>
-      <td className="py-2.5 px-3 text-right font-mono-num text-xs text-[#121820] whitespace-nowrap">
+      <td className="py-2.5 px-2.5 text-right font-mono-num text-xs text-[#F1F5F9] whitespace-nowrap">
         {hasMarketCap ? (
           formatMarketCap(stock.marketCapUsd as number)
         ) : (
-          <span className="text-[#9AA5B1]" aria-label="Market cap unavailable">
-            —
-          </span>
+          <span className="text-[#475569]">—</span>
         )}
       </td>
-      <td className="py-2.5 px-3 text-right font-mono-num text-xs text-[#5A6573] whitespace-nowrap">
+      <td className="py-2.5 px-2.5 text-right font-mono-num text-xs text-[#94A3B8] whitespace-nowrap">
         {hasVolume ? (
           formatDailyVolume(stock.dailyVolume as number)
         ) : (
-          <span className="text-[#9AA5B1]" aria-label="Daily volume unavailable">
-            —
-          </span>
+          <span className="text-[#475569]">—</span>
         )}
       </td>
-      <td className="py-2.5 px-3 text-right font-mono-num text-xs whitespace-nowrap">
-        {divYield !== null ? (
+      <td className="py-2.5 px-2.5 text-right font-mono-num text-xs whitespace-nowrap">
+        {rvol !== null ? (
           <span
             className={
-              divYield > 0 ? 'font-semibold text-[#121820]' : 'text-[#9AA5B1]'
+              rvol >= 1.25
+                ? 'font-semibold text-[#38BDF8]'
+                : rvol >= 1.0
+                ? 'text-[#F1F5F9]'
+                : 'text-[#64748B]'
             }
-            title="Trailing 12-month dividend yield"
           >
+            {rvol.toFixed(2)}×
+          </span>
+        ) : (
+          <span className="text-[#475569]">—</span>
+        )}
+      </td>
+      <td className="py-2.5 px-2.5 text-right font-mono-num text-xs whitespace-nowrap">
+        {rsi14 !== null ? (
+          <span
+            className={
+              rsi14 >= 70
+                ? 'font-semibold text-[#FB7185]'
+                : rsi14 <= 30
+                ? 'font-semibold text-[#34D399]'
+                : 'text-[#F1F5F9]'
+            }
+          >
+            {rsi14.toFixed(1)}
+          </span>
+        ) : (
+          <span className="text-[#475569]">—</span>
+        )}
+      </td>
+      <td className="py-2.5 px-2.5 text-right font-mono-num text-xs text-[#94A3B8] whitespace-nowrap">
+        {annVol !== null ? (
+          `${annVol.toFixed(1)}%`
+        ) : (
+          <span className="text-[#475569]">—</span>
+        )}
+      </td>
+      <td className="py-2.5 px-2.5 text-right font-mono-num text-xs whitespace-nowrap">
+        {divYield !== null ? (
+          <span className={divYield > 0 ? 'text-[#F1F5F9]' : 'text-[#64748B]'}>
             {divYield.toFixed(2)}%
           </span>
         ) : (
-          <span className="text-[#9AA5B1]" aria-label="Dividend yield unavailable">
-            —
-          </span>
+          <span className="text-[#475569]">—</span>
         )}
       </td>
-      <td className="py-2.5 px-4 text-right">
-        <div className="inline-flex items-center justify-end gap-3">
-          <div className="inline-flex items-center gap-2">
-            <StockSparkline
-              history={stock.history}
-              isPositive={isUp}
-              label={`${stock.symbol} intraday price trend`}
-            />
-            {has7d ? (
-              <span
-                title="7-day price performance"
-                className={`font-mono-num text-xs font-semibold min-w-[66px] text-right whitespace-nowrap ${
-                  is7dUp ? 'text-[#0B6B4A]' : 'text-[#C62828]'
-                }`}
-              >
-                <span className="text-[#5A6573] font-medium mr-1">7D</span>
-                {sign7d}
-                {change7d.toFixed(2)}%
-              </span>
-            ) : (
-              <span
-                className="font-mono-num text-xs text-[#9AA5B1] min-w-[66px] text-right"
-                aria-label="7-day performance unavailable"
-              >
-                7D —
-              </span>
-            )}
-          </div>
-          <span className="font-mono-num text-sm font-semibold text-[#121820] min-w-[74px] text-right">
+      <td className="py-2.5 px-3 text-right">
+        <div className="inline-flex items-center justify-end gap-2.5">
+          <StockSparkline
+            history={stock.history}
+            isPositive={isUp}
+            label={`${stock.symbol} intraday price trend`}
+          />
+          {has7d ? (
+            <span
+              title="7-day price performance"
+              className={`font-mono-num text-xs font-semibold min-w-[54px] text-right whitespace-nowrap ${
+                is7dUp ? 'text-[#34D399]' : 'text-[#FB7185]'
+              }`}
+            >
+              {sign7d}
+              {change7d.toFixed(1)}%
+            </span>
+          ) : (
+            <span className="font-mono-num text-xs text-[#475569] min-w-[54px] text-right">
+              —
+            </span>
+          )}
+          <span className="font-mono-num text-sm font-semibold text-[#F1F5F9] min-w-[68px] text-right">
             ${stock.price.toFixed(2)}
           </span>
         </div>
       </td>
       <td
-        className={`py-2.5 px-4 text-right font-mono-num text-sm font-medium ${
-          isUp ? 'text-[#0B6B4A]' : 'text-[#C62828]'
-        }`}
-      >
-        {sign}
-        {change.toFixed(2)}
-      </td>
-      <td
-        className={`py-2.5 pl-4 pr-5 text-right font-mono-num text-sm font-semibold ${
-          isUp ? 'text-[#0B6B4A]' : 'text-[#C62828]'
+        className={`py-2.5 px-3 text-right font-mono-num text-xs font-semibold whitespace-nowrap ${
+          isUp ? 'text-[#34D399]' : 'text-[#FB7185]'
         }`}
       >
         <span className="inline-flex items-center justify-end gap-1">
           {isUp ? (
-            <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
+            <TrendingUp className="h-3 w-3" aria-hidden="true" />
           ) : (
-            <TrendingDown className="h-3.5 w-3.5" aria-hidden="true" />
+            <TrendingDown className="h-3 w-3" aria-hidden="true" />
           )}
           {sign}
           {changePercent.toFixed(2)}%
         </span>
+      </td>
+      <td className="py-2 pl-2 pr-4 text-right">
+        <button
+          type="button"
+          onClick={() => onInspect(stock)}
+          aria-label={`Inspect ${stock.symbol} indicators`}
+          className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#1E293B] bg-[#0A0E14] px-2.5 text-[11px] font-semibold text-[#38BDF8] hover:border-[#38BDF8]/50 whitespace-nowrap"
+        >
+          <BarChart2 className="h-3 w-3" aria-hidden="true" />
+          <span>Tearsheet</span>
+        </button>
       </td>
     </tr>
   );
@@ -412,11 +430,23 @@ export function LiveScreen({
   notificationHistory,
   onClearNotificationHistory,
 }: LiveScreenProps) {
-  const [watchlistFilter, setWatchlistFilter] = useState<'all' | 'starred'>('all');
-  const [sectorFilter, setSectorFilter] = useState<'ALL' | StockSector>('ALL');
-  const [marketCapFilter, setMarketCapFilter] = useState<MarketCapRange>('ALL');
-  const [volumeFilter, setVolumeFilter] = useState<VolumeRange>('ALL');
-  const [dividendFilter, setDividendFilter] = useState<DividendYieldRange>('ALL');
+  const [filters, setFilters] = useState<ScreenerFilters>(
+    DEFAULT_SCREENER_FILTERS
+  );
+  const [sortKey, setSortKey] = useState<ScreenerSortKey>('marketCap');
+  const [sortDir, setSortDir] = useState<SortDirection>('desc');
+  const [savedPresets, setSavedPresets] = useState<SavedScreenerPreset[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(PRESET_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [presetNameInput, setPresetNameInput] = useState('');
+  const [inspectedStock, setInspectedStock] = useState<MarketStock | null>(null);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [thresholdInput, setThresholdInput] = useState<string>(() =>
     spxAlert
@@ -432,25 +462,38 @@ export function LiveScreen({
   const [inputError, setInputError] = useState<string | null>(null);
 
   useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        PRESET_STORAGE_KEY,
+        JSON.stringify(savedPresets)
+      );
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }, [savedPresets]);
+
+  useEffect(() => {
     if (!hasEditedThreshold && !spxAlert && marketData && thresholdInput === '') {
       setThresholdInput((marketData.spx.price + 5).toFixed(2));
     }
   }, [hasEditedThreshold, spxAlert, marketData, thresholdInput]);
 
+  const starredSet = useMemo(() => new Set(starredSymbols), [starredSymbols]);
+
   if (loading && !marketData) {
     return (
       <div className="space-y-6" aria-busy="true" aria-label="Loading live market data">
-        <div className="h-14 rounded-xl border border-[#E2E6EA] bg-[#F7F8FA] animate-pulse" />
-        <div className="h-72 rounded-xl border border-[#E2E6EA] bg-white animate-pulse" />
+        <div className="h-14 rounded-xl border border-[#1E293B] bg-[#11161F] animate-pulse" />
+        <div className="h-72 rounded-xl border border-[#1E293B] bg-[#11161F] animate-pulse" />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {Array.from({ length: 5 }).map((_, i) => (
             <div
               key={i}
-              className="h-24 rounded-xl border border-[#E2E6EA] bg-[#F7F8FA] animate-pulse"
+              className="h-24 rounded-xl border border-[#1E293B] bg-[#11161F] animate-pulse"
             />
           ))}
         </div>
-        <div className="h-96 rounded-xl border border-[#E2E6EA] bg-white animate-pulse" />
+        <div className="h-96 rounded-xl border border-[#1E293B] bg-[#11161F] animate-pulse" />
       </div>
     );
   }
@@ -458,21 +501,21 @@ export function LiveScreen({
   if (error && !marketData) {
     return (
       <div className="space-y-6">
-        <div className="rounded-xl border border-[#C62828]/30 bg-white p-6">
+        <div className="rounded-xl border border-[#F43F5E]/40 bg-[#11161F] p-6">
           <div className="flex items-start gap-3">
             <AlertCircle
-              className="h-5 w-5 shrink-0 text-[#C62828] mt-0.5"
+              className="h-5 w-5 shrink-0 text-[#FB7185] mt-0.5"
               aria-hidden="true"
             />
             <div>
-              <h1 className="font-display text-lg font-bold text-[#121820]">
+              <h1 className="font-display text-lg font-bold text-[#F1F5F9]">
                 Unable to load live market data
               </h1>
-              <p className="mt-1 text-sm text-[#5A6573]">{error}</p>
+              <p className="mt-1 text-sm text-[#94A3B8]">{error}</p>
               <button
                 type="button"
                 onClick={onRefreshNow}
-                className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-[#0B6B4A] px-4 text-sm font-semibold text-white hover:bg-[#09593D]"
+                className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-[#10B981] px-4 text-sm font-semibold text-[#06130E] hover:bg-[#34D399]"
               >
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 <span>Retry</span>
@@ -480,14 +523,15 @@ export function LiveScreen({
             </div>
           </div>
         </div>
-        <DisclaimerBanner text="Market quotes via Yahoo Finance. This is not financial advice." />
+        <DisclaimerBanner text="Market quotes via Yahoo Finance / configured provider. This is not financial advice." />
       </div>
     );
   }
 
   if (!marketData) return null;
 
-  const { spx, stocks, updatedAt, source } = marketData;
+  const { spx, stocks, updatedAt, source, session, attribution, sectorPerformance } =
+    marketData;
   const spxChange = spx.price - spx.previousClose;
   const spxChangePercent =
     spx.previousClose === 0 ? 0 : (spxChange / spx.previousClose) * 100;
@@ -519,7 +563,7 @@ export function LiveScreen({
   const isBullish =
     advancingCount > decliningCount ||
     (advancingCount === decliningCount && avgChangePercent >= 0);
-  const sentimentLabel = isBullish ? 'Bullish' : 'Bearish';
+  const sentimentLabel = isBullish ? 'Risk-On (Bullish)' : 'Risk-Off (Bearish)';
   const advancingWidthPercent =
     stocks.length > 0 ? (advancingCount / stocks.length) * 100 : 50;
 
@@ -536,52 +580,73 @@ export function LiveScreen({
   const is30dPositive = change30d >= 0;
   const sign30d = is30dPositive ? '+' : '';
 
-  const starredSet = new Set(starredSymbols);
   const starredCount = stocks.filter((s) => starredSet.has(s.symbol)).length;
-  const watchlistScopedStocks =
-    watchlistFilter === 'starred'
-      ? stocks.filter((s) => starredSet.has(s.symbol))
-      : stocks;
-  const attributeScopedStocks = watchlistScopedStocks.filter(
-    (s) =>
-      matchesMarketCapRange(s.marketCapUsd, marketCapFilter) &&
-      matchesVolumeRange(s.dailyVolume, volumeFilter) &&
-      matchesDividendRange(s.dividendYieldPercent, dividendFilter)
+
+  const filteredStocks = filterScreenerStocks(
+    stocks,
+    filters,
+    starredSet,
+    (s) => getStockSector(s.symbol, s.sector)
   );
-  const sectorCounts = STOCK_SECTORS.reduce<Record<StockSector, number>>(
-    (acc, sector) => {
-      acc[sector] = attributeScopedStocks.filter(
-        (s) => getStockSector(s.symbol, s.sector) === sector
-      ).length;
-      return acc;
-    },
-    {
-      Tech: 0,
-      Finance: 0,
-      Consumer: 0,
-      Healthcare: 0,
-      Energy: 0,
-    }
-  );
-  const displayedStocks =
-    sectorFilter === 'ALL'
-      ? attributeScopedStocks
-      : attributeScopedStocks.filter(
-          (s) => getStockSector(s.symbol, s.sector) === sectorFilter
-        );
+  const displayedStocks = sortScreenerStocks(filteredStocks, sortKey, sortDir);
+
   const hasActiveFilters =
-    watchlistFilter !== 'all' ||
-    sectorFilter !== 'ALL' ||
-    marketCapFilter !== 'ALL' ||
-    volumeFilter !== 'ALL' ||
-    dividendFilter !== 'ALL';
+    filters.watchlistOnly ||
+    filters.sector !== 'ALL' ||
+    filters.marketCap !== 'ALL' ||
+    filters.dailyVolume !== 'ALL' ||
+    filters.relativeVolume !== 'ALL' ||
+    filters.priceChange1d !== 'ALL' ||
+    filters.rsi !== 'ALL' ||
+    filters.movingAverage !== 'ALL' ||
+    filters.dividendYield !== 'ALL' ||
+    filters.volatility !== 'ALL' ||
+    filters.momentum !== 'ALL' ||
+    filters.searchQuery.trim().length > 0;
 
   const handleResetFilters = () => {
-    setWatchlistFilter('all');
-    setSectorFilter('ALL');
-    setMarketCapFilter('ALL');
-    setVolumeFilter('ALL');
-    setDividendFilter('ALL');
+    setFilters(DEFAULT_SCREENER_FILTERS);
+  };
+
+  const handleSortClick = (key: ScreenerSortKey) => {
+    if (sortKey === key) {
+      setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
+    } else {
+      setSortKey(key);
+      setSortDir(key === 'symbol' ? 'asc' : 'desc');
+    }
+  };
+
+  const handleSavePreset = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = presetNameInput.trim();
+    if (!trimmed) return;
+    const preset: SavedScreenerPreset = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmed,
+      filters: { ...filters },
+      createdAt: new Date().toISOString(),
+    };
+    setSavedPresets((prev) => [preset, ...prev].slice(0, 8));
+    setPresetNameInput('');
+  };
+
+  const handleExportScreenerCsv = () => {
+    const csv = buildScreenerCsv(displayedStocks, (s) =>
+      getStockSector(s.symbol, s.sector)
+    );
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.setAttribute(
+      'download',
+      `brokerhub-screener-${new Date().toISOString().slice(0, 10)}.csv`
+    );
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const heatmapStocks = [...stocks].sort(
@@ -612,32 +677,71 @@ export function LiveScreen({
     setInputError(null);
   };
 
+  const renderSortHeader = (
+    label: string,
+    key: ScreenerSortKey,
+    align: 'left' | 'right' = 'right'
+  ) => {
+    const isSorted = sortKey === key;
+    return (
+      <button
+        type="button"
+        onClick={() => handleSortClick(key)}
+        className={`inline-flex items-center gap-1 font-semibold hover:text-[#F1F5F9] transition-colors ${
+          align === 'right' ? 'justify-end ml-auto' : 'justify-start'
+        } ${isSorted ? 'text-[#34D399]' : 'text-[#94A3B8]'}`}
+      >
+        <span>{label}</span>
+        {isSorted ? (
+          sortDir === 'asc' ? (
+            <ArrowUp className="h-3 w-3" aria-hidden="true" />
+          ) : (
+            <ArrowDown className="h-3 w-3" aria-hidden="true" />
+          )
+        ) : (
+          <ArrowUpDown className="h-3 w-3 opacity-50" aria-hidden="true" />
+        )}
+      </button>
+    );
+  };
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-[#E2E6EA] bg-[#F7F8FA] px-4 py-3">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
-          <span className="font-display font-bold text-[#0B6B4A]">
-            Live Market Data
+      {/* Terminal Status & Provider Attribution Bar */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 rounded-xl border border-[#1E293B] bg-[#11161F] px-4 py-3">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm">
+          <span className="inline-flex items-center gap-1.5 font-display font-bold text-[#34D399]">
+            <span className="h-2 w-2 rounded-full bg-[#10B981]" aria-hidden="true" />
+            <span>Market Intelligence Desk</span>
           </span>
-          <span className="text-[#CBD2D9]" aria-hidden="true">·</span>
-          <span className="font-medium text-[#121820]">
-            {formatMarketState(spx.marketState)}
+          <span className="text-[#334155]" aria-hidden="true">·</span>
+          <span className="font-mono-num text-xs font-semibold text-[#F1F5F9]">
+            {session ? `${session.label} (${session.nyTimeLabel})` : formatMarketState(spx.marketState)}
           </span>
-          <span className="text-[#CBD2D9]" aria-hidden="true">·</span>
-          <span className="text-xs text-[#5A6573] font-mono-num">
-            {source} · Updated {updatedTimeLabel}
+          <span className="text-[#334155]" aria-hidden="true">·</span>
+          <span className="inline-flex items-center gap-1 text-xs text-[#94A3B8] font-mono-num">
+            <Clock className="h-3 w-3 text-[#38BDF8]" aria-hidden="true" />
+            <span>
+              {attribution?.intradaySource ?? source} · Synced {updatedTimeLabel}
+            </span>
           </span>
+          {attribution?.isStale && (
+            <span className="inline-flex items-center gap-1 rounded border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-2 py-0.5 text-[11px] font-semibold text-[#FBBF24]">
+              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+              <span>Stale Cache</span>
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setIsHistoryOpen(true)}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#E2E6EA] bg-white px-3 text-xs font-semibold text-[#121820] hover:bg-[#F7F8FA] whitespace-nowrap font-mono-num"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#1E293B] bg-[#161D28] px-3 text-xs font-semibold text-[#F1F5F9] hover:border-[#2B384B] whitespace-nowrap font-mono-num"
           >
-            <History className="h-3.5 w-3.5 text-[#0B6B4A]" aria-hidden="true" />
+            <History className="h-3.5 w-3.5 text-[#34D399]" aria-hidden="true" />
             <span>
-              History{notificationHistory.length > 0 ? ` (${notificationHistory.length})` : ''}
+              Alerts{notificationHistory.length > 0 ? ` (${notificationHistory.length})` : ''}
             </span>
           </button>
 
@@ -646,11 +750,10 @@ export function LiveScreen({
             role="switch"
             aria-checked={soundAlertsEnabled}
             onClick={onToggleSoundAlerts}
-            title="Enable or disable subtle alert sound effects"
             className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
               soundAlertsEnabled
-                ? 'border-[#0B6B4A]/35 bg-[#E6F3EE] text-[#0B6B4A] hover:bg-[#D8ECE4]'
-                : 'border-[#E2E6EA] bg-white text-[#5A6573] hover:bg-[#F7F8FA] hover:text-[#121820]'
+                ? 'border-[#10B981]/40 bg-[#10B981]/15 text-[#34D399]'
+                : 'border-[#1E293B] bg-[#161D28] text-[#94A3B8] hover:text-[#F1F5F9]'
             }`}
           >
             {soundAlertsEnabled ? (
@@ -665,29 +768,29 @@ export function LiveScreen({
             type="button"
             onClick={onRefreshNow}
             disabled={refreshing}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#E2E6EA] bg-white px-3 text-xs font-semibold text-[#121820] hover:bg-[#F7F8FA] disabled:opacity-60 whitespace-nowrap"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#1E293B] bg-[#161D28] px-3 text-xs font-semibold text-[#F1F5F9] hover:border-[#2B384B] disabled:opacity-60 whitespace-nowrap"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
               aria-hidden="true"
             />
-            <span>{refreshing ? 'Refreshing' : 'Refresh'}</span>
+            <span>{refreshing ? 'Syncing' : 'Refresh'}</span>
           </button>
 
           <button
             type="button"
             onClick={onToggleAutoRefresh}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#0B6B4A]/30 bg-white px-3.5 text-xs font-semibold text-[#0B6B4A] hover:bg-[#E6F3EE]/50 whitespace-nowrap"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#10B981]/40 bg-[#10B981]/10 px-3.5 text-xs font-semibold text-[#34D399] hover:bg-[#10B981]/20 whitespace-nowrap"
           >
             {autoRefresh ? (
               <>
                 <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Pause Auto-Refresh</span>
+                <span>Pause Feed</span>
               </>
             ) : (
               <>
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Resume Auto-Refresh</span>
+                <span>Resume Feed</span>
               </>
             )}
           </button>
@@ -697,9 +800,9 @@ export function LiveScreen({
       {error && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl border border-[#C62828]/30 bg-white px-4 py-2.5 text-xs text-[#C62828]"
+          className="flex items-center justify-between gap-3 rounded-xl border border-[#F43F5E]/40 bg-[#11161F] px-4 py-2.5 text-xs text-[#FB7185]"
         >
-          <span>Refresh warning: {error} Showing most recent quotes.</span>
+          <span>Refresh warning: {error} Showing last validated market snapshot.</span>
           <button
             type="button"
             onClick={onRefreshNow}
@@ -710,13 +813,14 @@ export function LiveScreen({
         </div>
       )}
 
-      <section className="rounded-xl border border-[#E2E6EA] bg-white p-5 sm:p-6">
+      {/* SPX Live Chart + Alert */}
+      <section className="rounded-xl border border-[#1E293B] bg-[#11161F] p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-4">
           <div>
-            <p className="text-xs font-medium text-[#5A6573]">
+            <p className="text-xs font-medium text-[#94A3B8]">
               SPX — S&amp;P 500 Index
             </p>
-            <p className="mt-1 font-mono-num text-3xl font-bold text-[#121820]">
+            <p className="mt-1 font-mono-num text-3xl font-bold text-[#F1F5F9]">
               {spx.price.toLocaleString('en-US', {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
@@ -726,7 +830,7 @@ export function LiveScreen({
 
           <div
             className={`inline-flex items-center gap-1.5 font-mono-num text-sm font-semibold ${
-              spxIsPositive ? 'text-[#0B6B4A]' : 'text-[#C62828]'
+              spxIsPositive ? 'text-[#34D399]' : 'text-[#FB7185]'
             }`}
           >
             {spxIsPositive ? (
@@ -748,18 +852,18 @@ export function LiveScreen({
           alertThreshold={spxAlert && !spxAlert.triggered ? spxAlert.threshold : null}
         />
 
-        <div className="mt-5 border-t border-[#E2E6EA] pt-5">
+        <div className="mt-5 border-t border-[#1E293B] pt-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Bell className="h-4 w-4 text-[#0B6B4A]" aria-hidden="true" />
-              <h2 className="font-display text-sm font-semibold text-[#121820]">
-                SPX Price Alert
+              <Bell className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
+              <h2 className="font-display text-sm font-semibold text-[#F1F5F9]">
+                SPX Threshold Alert
               </h2>
             </div>
 
             {spxAlert ? (
               spxAlert.triggered ? (
-                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B6B4A] font-mono-num">
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#34D399] font-mono-num">
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
                     Triggered: crossed {spxAlert.direction}{' '}
@@ -776,8 +880,8 @@ export function LiveScreen({
                   </span>
                 </div>
               ) : (
-                <span className="text-xs font-semibold text-[#B45309] font-mono-num">
-                  Active: notify when SPX crosses {spxAlert.direction}{' '}
+                <span className="text-xs font-semibold text-[#FBBF24] font-mono-num">
+                  Armed: notify when SPX crosses {spxAlert.direction}{' '}
                   {spxAlert.threshold.toLocaleString('en-US', {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
@@ -785,8 +889,8 @@ export function LiveScreen({
                 </span>
               )
             ) : (
-              <span className="text-xs text-[#5A6573]">
-                Receive a toast notification when SPX crosses your target
+              <span className="text-xs text-[#94A3B8]">
+                Trigger an instant chime and alert banner when SPX crosses target
               </span>
             )}
           </div>
@@ -811,13 +915,13 @@ export function LiveScreen({
                   setInputError(null);
                 }}
                 placeholder="e.g. 6915.00"
-                className="font-mono-num h-10 w-36 flex-1 sm:flex-none rounded-lg border border-[#E2E6EA] bg-white px-3 text-sm text-[#121820] focus:border-[#0B6B4A] focus:outline-none"
+                className="font-mono-num h-10 w-36 flex-1 sm:flex-none rounded-lg border border-[#1E293B] bg-[#0A0E14] px-3 text-sm text-[#F1F5F9] focus:border-[#10B981] focus:outline-none"
               />
 
               <div
                 role="group"
                 aria-label="Alert crossing direction"
-                className="inline-flex h-10 rounded-lg border border-[#E2E6EA] bg-[#F7F8FA] p-0.5 shrink-0"
+                className="inline-flex h-10 rounded-lg border border-[#1E293B] bg-[#0A0E14] p-0.5 shrink-0"
               >
                 <button
                   type="button"
@@ -825,8 +929,8 @@ export function LiveScreen({
                   aria-pressed={direction === 'above'}
                   className={`rounded-md px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                     direction === 'above'
-                      ? 'bg-white text-[#0B6B4A] shadow-xs'
-                      : 'text-[#5A6573] hover:text-[#121820]'
+                      ? 'bg-[#10B981]/20 text-[#34D399]'
+                      : 'text-[#94A3B8] hover:text-[#F1F5F9]'
                   }`}
                 >
                   Above
@@ -837,8 +941,8 @@ export function LiveScreen({
                   aria-pressed={direction === 'below'}
                   className={`rounded-md px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                     direction === 'below'
-                      ? 'bg-white text-[#C62828] shadow-xs'
-                      : 'text-[#5A6573] hover:text-[#121820]'
+                      ? 'bg-[#F43F5E]/20 text-[#FB7185]'
+                      : 'text-[#94A3B8] hover:text-[#F1F5F9]'
                   }`}
                 >
                   Below
@@ -849,14 +953,14 @@ export function LiveScreen({
                 <button
                   type="button"
                   onClick={() => applyQuickOffset(5)}
-                  className="h-10 rounded-lg border border-[#E2E6EA] bg-white px-2.5 font-mono-num text-xs font-medium text-[#5A6573] hover:bg-[#F7F8FA] hover:text-[#121820] whitespace-nowrap"
+                  className="h-10 rounded-lg border border-[#1E293B] bg-[#161D28] px-2.5 font-mono-num text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9] whitespace-nowrap"
                 >
                   +5 pts
                 </button>
                 <button
                   type="button"
                   onClick={() => applyQuickOffset(-5)}
-                  className="h-10 rounded-lg border border-[#E2E6EA] bg-white px-2.5 font-mono-num text-xs font-medium text-[#5A6573] hover:bg-[#F7F8FA] hover:text-[#121820] whitespace-nowrap"
+                  className="h-10 rounded-lg border border-[#1E293B] bg-[#161D28] px-2.5 font-mono-num text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9] whitespace-nowrap"
                 >
                   -5 pts
                 </button>
@@ -866,7 +970,7 @@ export function LiveScreen({
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="submit"
-                className="inline-flex h-10 items-center justify-center rounded-lg bg-[#0B6B4A] px-4 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#09593D] whitespace-nowrap"
+                className="inline-flex h-10 items-center justify-center rounded-lg bg-[#10B981] px-4 text-xs sm:text-sm font-semibold text-[#06130E] transition-colors hover:bg-[#34D399] whitespace-nowrap"
               >
                 {spxAlert && !spxAlert.triggered ? 'Update Alert' : 'Set Alert'}
               </button>
@@ -875,7 +979,7 @@ export function LiveScreen({
                 <button
                   type="button"
                   onClick={onClearAlert}
-                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-[#E2E6EA] bg-white px-3.5 text-xs sm:text-sm font-medium text-[#5A6573] transition-colors hover:bg-[#F7F8FA] hover:text-[#121820] whitespace-nowrap"
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-[#1E293B] bg-[#161D28] px-3.5 text-xs sm:text-sm font-medium text-[#94A3B8] hover:text-[#F1F5F9] whitespace-nowrap"
                 >
                   <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Clear</span>
@@ -885,126 +989,717 @@ export function LiveScreen({
           </form>
 
           {inputError && (
-            <p className="mt-2 text-xs font-medium text-[#C62828]" role="alert">
+            <p className="mt-2 text-xs font-medium text-[#FB7185]" role="alert">
               {inputError}
             </p>
           )}
         </div>
       </section>
 
-      <section
-        aria-label="SPX 30-Day Historical Performance"
-        className="rounded-xl border border-[#E2E6EA] bg-white p-5 sm:p-6"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-4">
-          <div>
-            <h2 className="font-display text-lg font-semibold text-[#121820]">
-              SPX 30-Day Historical Performance
+      {/* Sector Performance Breakdown */}
+      {sectorPerformance && sectorPerformance.length > 0 && (
+        <section aria-label="Sector Rotation and Performance" className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Layers className="h-4 w-4 text-[#38BDF8]" aria-hidden="true" />
+            <h2 className="font-display text-lg font-semibold text-[#F1F5F9]">
+              Sector Breadth &amp; Relative Strength
             </h2>
-            <p className="mt-0.5 text-xs text-[#5A6573] font-mono-num">
-              {first30d && last30d
-                ? `${first30d.date} to ${last30d.date} · ${history30d.length} trading sessions`
-                : 'Daily closing trend over the last 30 days'}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            {sectorPerformance.map((sec) => {
+              const is1dPos = sec.avg1dPercent >= 0;
+              const is7dPos = (sec.avg7dPercent ?? 0) >= 0;
+              return (
+                <div
+                  key={sec.sector}
+                  className="rounded-xl border border-[#1E293B] bg-[#11161F] p-4 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display text-sm font-bold text-[#F1F5F9]">
+                      {sec.sector}
+                    </span>
+                    <span className="font-mono-num text-[11px] text-[#94A3B8]">
+                      {sec.advancingCount}/{sec.stockCount} Up
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between font-mono-num">
+                    <span
+                      className={`text-base font-bold ${
+                        is1dPos ? 'text-[#34D399]' : 'text-[#FB7185]'
+                      }`}
+                    >
+                      1D {is1dPos ? '+' : ''}
+                      {sec.avg1dPercent.toFixed(2)}%
+                    </span>
+                    <span
+                      className={`text-xs font-semibold ${
+                        is7dPos ? 'text-[#34D399]' : 'text-[#FB7185]'
+                      }`}
+                    >
+                      7D {sec.avg7dPercent !== null ? `${is7dPos ? '+' : ''}${sec.avg7dPercent.toFixed(1)}%` : '—'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-[#1E293B] pt-2 font-mono-num text-[11px] text-[#64748B]">
+                    <span>
+                      RVOL {sec.medianRvol !== null ? `${sec.medianRvol.toFixed(2)}×` : '—'}
+                    </span>
+                    <span>
+                      Vol {sec.avgVolatilityPercent !== null ? `${sec.avgVolatilityPercent.toFixed(1)}%` : '—'}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Explainable Research Engine */}
+      <ExplainableResearchPanel
+        stocks={stocks}
+        sectorPerformance={sectorPerformance}
+        updatedAt={updatedAt}
+        isStale={attribution?.isStale}
+        starredSymbols={starredSymbols}
+        onToggleStar={onToggleStar}
+        onInspectStock={setInspectedStock}
+      />
+
+      {/* Intelligent 11-Filter Stock Screener */}
+      <section aria-label="Intelligent Multi-Factor Stock Screener" className="space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-baseline gap-3">
+              <h2 className="font-display text-lg font-semibold text-[#F1F5F9]">
+                Multi-Factor Stock Screener ({stocks.length} Equities)
+              </h2>
+              <span className="font-mono-num text-xs text-[#94A3B8]">
+                Daily OHLCV + Intraday Feed · Click any ticker for full tearsheet
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs text-[#94A3B8]">
+              {pushAlertsEnabled
+                ? notificationPermission === 'denied' ||
+                  notificationPermission === 'unsupported'
+                  ? 'In-app push alerts active (>2% move per refresh for starred stocks).'
+                  : starredCount === 0
+                  ? 'Push alerts enabled — star at least one stock below to monitor >2% cycle moves.'
+                  : `Push alerts armed for ${starredCount} watchlisted stocks (>2% cycle moves).`
+                : 'Star watchlist stocks and enable push alerts to track >2% cycle swings.'}
             </p>
           </div>
 
-          {has30d && (
-            <div
-              className={`inline-flex items-center gap-1.5 font-mono-num text-sm font-semibold ${
-                is30dPositive ? 'text-[#0B6B4A]' : 'text-[#C62828]'
-              }`}
-            >
-              {is30dPositive ? (
-                <TrendingUp className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <TrendingDown className="h-4 w-4" aria-hidden="true" />
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={pushAlertsEnabled}
+                onClick={onTogglePushAlerts}
+                className={`inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  pushAlertsEnabled
+                    ? 'border-[#10B981]/40 bg-[#10B981]/15 text-[#34D399]'
+                    : 'border-[#1E293B] bg-[#11161F] text-[#94A3B8] hover:text-[#F1F5F9]'
+                }`}
+              >
+                {pushAlertsEnabled ? (
+                  <BellRing className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <BellOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span>Push Alerts (&gt;2%)</span>
+              </button>
+
+              {pushAlertsEnabled && (
+                <button
+                  type="button"
+                  onClick={onTestPushAlert}
+                  className="inline-flex h-9 items-center justify-center rounded-lg border border-[#1E293B] bg-[#161D28] px-2.5 text-xs font-semibold text-[#F1F5F9] hover:border-[#2B384B] whitespace-nowrap"
+                >
+                  Test
+                </button>
               )}
-              <span>
-                {sign30d}
-                {change30d.toFixed(2)} ({sign30d}
-                {change30dPercent.toFixed(2)}%)
-              </span>
             </div>
-          )}
+
+            <button
+              type="button"
+              onClick={handleExportScreenerCsv}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#1E293B] bg-[#161D28] px-3 text-xs font-semibold text-[#F1F5F9] hover:border-[#2B384B] whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5 text-[#10B981]" aria-hidden="true" />
+              <span>Export CSV</span>
+            </button>
+          </div>
         </div>
 
-        <SpxHistoryChart data={history30d} isPositive={is30dPositive} />
+        {/* 11-Filter Control Console */}
+        <div className="rounded-xl border border-[#1E293B] bg-[#11161F] p-4 space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            {/* Search & Watchlist */}
+            <div className="flex flex-wrap items-center gap-2 flex-1">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  aria-label="Filter screener by ticker or company name"
+                  value={filters.searchQuery}
+                  onChange={(e) =>
+                    setFilters((prev) => ({ ...prev, searchQuery: e.target.value }))
+                  }
+                  placeholder="Filter ticker or company..."
+                  className="h-9 w-full rounded-lg border border-[#1E293B] bg-[#0A0E14] pl-8 pr-3 text-xs text-[#F1F5F9] placeholder:text-[#64748B] focus:border-[#10B981] focus:outline-none"
+                />
+              </div>
+
+              <div
+                role="group"
+                aria-label="Filter stocks by watchlist"
+                className="inline-flex h-9 rounded-lg border border-[#1E293B] bg-[#0A0E14] p-0.5 shrink-0"
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFilters((prev) => ({ ...prev, watchlistOnly: false }))
+                  }
+                  aria-pressed={!filters.watchlistOnly}
+                  className={`rounded-md px-3 text-xs font-semibold transition-colors font-mono-num ${
+                    !filters.watchlistOnly
+                      ? 'bg-[#161D28] text-[#F1F5F9]'
+                      : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                  }`}
+                >
+                  All ({stocks.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFilters((prev) => ({ ...prev, watchlistOnly: true }))
+                  }
+                  aria-pressed={filters.watchlistOnly}
+                  className={`inline-flex items-center gap-1 rounded-md px-3 text-xs font-semibold transition-colors font-mono-num ${
+                    filters.watchlistOnly
+                      ? 'bg-[#161D28] text-[#FBBF24]'
+                      : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                  }`}
+                >
+                  <Star
+                    className="h-3 w-3 fill-[#FBBF24] text-[#FBBF24]"
+                    aria-hidden="true"
+                  />
+                  <span>Watchlist ({starredCount})</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Sector chips */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setFilters((prev) => ({ ...prev, sector: 'ALL' }))
+                }
+                aria-pressed={filters.sector === 'ALL'}
+                className={`h-8 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+                  filters.sector === 'ALL'
+                    ? 'border-[#10B981] bg-[#10B981] text-[#06130E]'
+                    : 'border-[#1E293B] bg-[#0A0E14] text-[#94A3B8] hover:text-[#F1F5F9]'
+                }`}
+              >
+                All Sectors
+              </button>
+              {STOCK_SECTORS.map((sec) => {
+                const active = filters.sector === sec;
+                return (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() =>
+                      setFilters((prev) => ({ ...prev, sector: sec }))
+                    }
+                    aria-pressed={active}
+                    className={`h-8 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+                      active
+                        ? 'border-[#10B981] bg-[#10B981]/15 text-[#34D399]'
+                        : 'border-[#1E293B] bg-[#0A0E14] text-[#94A3B8] hover:text-[#F1F5F9]'
+                    }`}
+                  >
+                    {sec}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 9 Quant Factor Dropdowns */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 border-t border-[#1E293B] pt-3">
+            <div>
+              <label
+                htmlFor="scr-mc"
+                className="block text-[11px] font-medium text-[#94A3B8] mb-1"
+              >
+                Market Cap
+              </label>
+              <select
+                id="scr-mc"
+                value={filters.marketCap}
+                onChange={(e) =>
+                  setFilters((p) => ({
+                    ...p,
+                    marketCap: e.target.value as MarketCapFilter,
+                  }))
+                }
+                className="h-9 w-full rounded-lg border border-[#1E293B] bg-[#0A0E14] px-2 text-xs text-[#F1F5F9] focus:border-[#10B981] focus:outline-none"
+              >
+                <option value="ALL">All Caps</option>
+                <option value="mega">Mega ($1T+)</option>
+                <option value="large">Large ($500B–$1T)</option>
+                <option value="under500b">Under $500B</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="scr-vol"
+                className="block text-[11px] font-medium text-[#94A3B8] mb-1"
+              >
+                Daily Volume
+              </label>
+              <select
+                id="scr-vol"
+                value={filters.dailyVolume}
+                onChange={(e) =>
+                  setFilters((p) => ({
+                    ...p,
+                    dailyVolume: e.target.value as VolumeFilter,
+                  }))
+                }
+                className="h-9 w-full rounded-lg border border-[#1E293B] bg-[#0A0E14] px-2 text-xs text-[#F1F5F9] focus:border-[#10B981] focus:outline-none"
+              >
+                <option value="ALL">All Volumes</option>
+                <option value="under5m">&lt; 5M shares</option>
+                <option value="5m_25m">5M – 25M shares</option>
+                <option value="25m_plus">25M+ shares</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="scr-rvol"
+                className="block text-[11px] font-medium text-[#94A3B8] mb-1"
+              >
+                Relative Volume (RVOL)
+              </label>
+              <select
+                id="scr-rvol"
+                value={filters.relativeVolume}
+                onChange={(e) =>
+                  setFilters((p) => ({
+                    ...p,
+                    relativeVolume: e.target.value as RvolFilter,
+                  }))
+                }
+                className="h-9 w-full rounded-lg border border-[#1E293B] bg-[#0A0E14] px-2 text-xs text-[#F1F5F9] focus:border-[#10B981] focus:outline-none"
+              >
+                <option value="ALL">Any RVOL</option>
+                <option value="gt1_0">≥ 1.00× (Above Avg)</option>
+                <option value="gt1_25">≥ 1.25× (Elevated)</option>
+                <option value="gt1_5">≥ 1.50× (Unusual)</option>
+                <option value="lt0_8">&lt; 0.80× (Quiet)</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="scr-chg"
+                className="block text-[11px] font-medium text-[#94A3B8] mb-1"
+              >
+                1D Price Change
+              </label>
+              <select
+                id="scr-chg"
+                value={filters.priceChange1d}
+                onChange={(e) =>
+                  setFilters((p) => ({
+                    ...p,
+                    priceChange1d: e.target.value as PriceChange1dFilter,
+                  }))
+                }
+                className="h-9 w-full rounded-lg border border-[#1E293B] bg-[#0A0E14] px-2 text-xs text-[#F1F5F9] focus:border-[#10B981] focus:outline-none"
+              >
+                <option value="ALL">All Moves</option>
+                <option value="positive">Green (&gt; 0%)</option>
+                <option value="negative">Red (&lt; 0%)</option>
+                <option value="gt2">Strong Up (≥ +2%)</option>
+                <option value="lt_neg2">Strong Down (≤ −2%)</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="scr-rsi"
+                className="block text-[11px] font-medium text-[#94A3B8] mb-1"
+              >
+                RSI (14)
+              </label>
+              <select
+                id="scr-rsi"
+                value={filters.rsi}
+                onChange={(e) =>
+                  setFilters((p) => ({
+                    ...p,
+                    rsi: e.target.value as RsiFilter,
+                  }))
+                }
+                className="h-9 w-full rounded-lg border border-[#1E293B] bg-[#0A0E14] px-2 text-xs text-[#F1F5F9] focus:border-[#10B981] focus:outline-none"
+              >
+                <option value="ALL">All RSI</option>
+                <option value="oversold">Oversold (&lt; 30)</option>
+                <option value="neutral">Neutral (30 – 70)</option>
+                <option value="bullish_50_70">Bullish Zone (50 – 70)</option>
+                <option value="overbought">Overbought (&gt; 70)</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="scr-ma"
+                className="block text-[11px] font-medium text-[#94A3B8] mb-1"
+              >
+                Moving Average
+              </label>
+              <select
+                id="scr-ma"
+                value={filters.movingAverage}
+                onChange={(e) =>
+                  setFilters((p) => ({
+                    ...p,
+                    movingAverage: e.target.value as MovingAvgFilter,
+                  }))
+                }
+                className="h-9 w-full rounded-lg border border-[#1E293B] bg-[#0A0E14] px-2 text-xs text-[#F1F5F9] focus:border-[#10B981] focus:outline-none"
+              >
+                <option value="ALL">Any Structure</option>
+                <option value="above_sma20">Price &gt; SMA 20</option>
+                <option value="above_sma50">Price &gt; SMA 50</option>
+                <option value="above_sma200">Price &gt; SMA 200</option>
+                <option value="below_sma50">Price &lt; SMA 50</option>
+                <option value="golden_cross">SMA 50 &gt; SMA 200</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="scr-mom"
+                className="block text-[11px] font-medium text-[#94A3B8] mb-1"
+              >
+                Momentum / Trend
+              </label>
+              <select
+                id="scr-mom"
+                value={filters.momentum}
+                onChange={(e) =>
+                  setFilters((p) => ({
+                    ...p,
+                    momentum: e.target.value as MomentumFilter,
+                  }))
+                }
+                className="h-9 w-full rounded-lg border border-[#1E293B] bg-[#0A0E14] px-2 text-xs text-[#F1F5F9] focus:border-[#10B981] focus:outline-none"
+              >
+                <option value="ALL">All Momentum</option>
+                <option value="positive_7d">7D Return &gt; 0%</option>
+                <option value="positive_30d">30D Return &gt; 0%</option>
+                <option value="macd_pos">MACD Histogram &gt; 0</option>
+                <option value="ema9_above_21">EMA 9 &gt; EMA 21</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="scr-volatility"
+                className="block text-[11px] font-medium text-[#94A3B8] mb-1"
+              >
+                30D Volatility
+              </label>
+              <select
+                id="scr-volatility"
+                value={filters.volatility}
+                onChange={(e) =>
+                  setFilters((p) => ({
+                    ...p,
+                    volatility: e.target.value as VolatilityFilter,
+                  }))
+                }
+                className="h-9 w-full rounded-lg border border-[#1E293B] bg-[#0A0E14] px-2 text-xs text-[#F1F5F9] focus:border-[#10B981] focus:outline-none"
+              >
+                <option value="ALL">All Regimes</option>
+                <option value="low_lt20">Low (&lt; 20% ann.)</option>
+                <option value="moderate_20_35">Moderate (20% – 35%)</option>
+                <option value="high_gt35">High (&gt; 35% ann.)</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="scr-div"
+                className="block text-[11px] font-medium text-[#94A3B8] mb-1"
+              >
+                Dividend Yield
+              </label>
+              <select
+                id="scr-div"
+                value={filters.dividendYield}
+                onChange={(e) =>
+                  setFilters((p) => ({
+                    ...p,
+                    dividendYield: e.target.value as DividendFilter,
+                  }))
+                }
+                className="h-9 w-full rounded-lg border border-[#1E293B] bg-[#0A0E14] px-2 text-xs text-[#F1F5F9] focus:border-[#10B981] focus:outline-none"
+              >
+                <option value="ALL">All Yields</option>
+                <option value="none">No Dividend (0%)</option>
+                <option value="low_mod">0.01% – 1.50%</option>
+                <option value="high">Over 1.50%</option>
+              </select>
+            </div>
+
+            <div className="flex items-end justify-between gap-2">
+              <span className="font-mono-num text-xs text-[#94A3B8] pb-2">
+                Matches: <strong className="text-[#F1F5F9]">{displayedStocks.length}</strong>/{stocks.length}
+              </span>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="h-9 rounded-lg border border-[#10B981]/40 px-2.5 text-xs font-semibold text-[#34D399] hover:bg-[#10B981]/10 whitespace-nowrap"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Saved Screener Presets */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#1E293B] pt-3">
+            <form onSubmit={handleSavePreset} className="flex items-center gap-2">
+              <input
+                type="text"
+                value={presetNameInput}
+                onChange={(e) => setPresetNameInput(e.target.value)}
+                placeholder="Save active filter view (e.g. Momentum RVOL)"
+                aria-label="New screener preset name"
+                className="h-8 w-56 rounded-lg border border-[#1E293B] bg-[#0A0E14] px-2.5 text-xs text-[#F1F5F9] placeholder:text-[#64748B] focus:border-[#10B981] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#1E293B] bg-[#161D28] px-2.5 text-xs font-semibold text-[#38BDF8] hover:border-[#38BDF8]/50 whitespace-nowrap"
+              >
+                <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Save Screen</span>
+              </button>
+            </form>
+
+            {savedPresets.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-[#64748B]">Saved:</span>
+                {savedPresets.map((preset) => (
+                  <div
+                    key={preset.id}
+                    className="inline-flex items-center rounded-lg border border-[#1E293B] bg-[#0A0E14] text-xs"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setFilters(preset.filters)}
+                      className="px-2.5 py-1 font-medium text-[#F1F5F9] hover:text-[#34D399]"
+                    >
+                      {preset.name}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSavedPresets((prev) =>
+                          prev.filter((p) => p.id !== preset.id)
+                        )
+                      }
+                      aria-label={`Delete preset ${preset.name}`}
+                      className="border-l border-[#1E293B] px-1.5 py-1 text-[#64748B] hover:text-[#FB7185]"
+                    >
+                      <Trash2 className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Screener Table */}
+        {displayedStocks.length === 0 ? (
+          <div className="rounded-xl border border-[#1E293B] bg-[#11161F] p-8 text-center">
+            <Star className="mx-auto h-6 w-6 text-[#64748B]" aria-hidden="true" />
+            <p className="mt-2.5 font-display text-sm font-semibold text-[#F1F5F9]">
+              No tracked stocks match your current screener filters
+            </p>
+            <p className="mt-1 text-xs text-[#94A3B8]">
+              Widen your RSI, Moving Average, RVOL, Sector, or Fundamental range filters.
+            </p>
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="mt-4 inline-flex h-10 items-center justify-center rounded-lg bg-[#10B981] px-4 text-xs font-semibold text-[#06130E] hover:bg-[#34D399]"
+            >
+              Reset Screener Filters
+            </button>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-[#1E293B] bg-[#11161F] overflow-x-auto">
+            <table className="w-full min-w-[1040px] border-collapse">
+              <thead>
+                <tr className="bg-[#161D28] text-left text-xs font-semibold text-[#94A3B8]">
+                  <th className="py-3 pl-3 pr-1 w-10 text-center">
+                    <span className="sr-only">Watchlist</span>
+                  </th>
+                  <th className="py-3 px-3">{renderSortHeader('Symbol', 'symbol', 'left')}</th>
+                  <th className="py-3 px-2.5">Sector</th>
+                  <th className="py-3 px-2.5 text-right">{renderSortHeader('Cap', 'marketCap')}</th>
+                  <th className="py-3 px-2.5 text-right">{renderSortHeader('Volume', 'volume')}</th>
+                  <th className="py-3 px-2.5 text-right">{renderSortHeader('RVOL', 'rvol')}</th>
+                  <th className="py-3 px-2.5 text-right">{renderSortHeader('RSI(14)', 'rsi14')}</th>
+                  <th className="py-3 px-2.5 text-right">{renderSortHeader('30D Vol', 'volatility')}</th>
+                  <th className="py-3 px-2.5 text-right">{renderSortHeader('Yield', 'dividendYield')}</th>
+                  <th className="py-3 px-3 text-right">{renderSortHeader('7D · Price', 'price')}</th>
+                  <th className="py-3 px-3 text-right">{renderSortHeader('1D Chg', 'change1d')}</th>
+                  <th className="py-3 pl-2 pr-4 text-right">Analysis</th>
+                </tr>
+              </thead>
+              <tbody>
+                {displayedStocks.map((stock) => (
+                  <StockRow
+                    key={stock.symbol}
+                    stock={stock}
+                    isStarred={starredSet.has(stock.symbol)}
+                    onToggleStar={onToggleStar}
+                    onInspect={setInspectedStock}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
-      <section
-        aria-label="Market Sentiment"
-        className="rounded-xl border border-[#E2E6EA] bg-white p-5 sm:p-6"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="min-w-0 flex-1">
-            <h2 className="font-display text-lg font-semibold text-[#121820]">
-              Market Sentiment
+      {/* SPX 30D + Sentiment */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <section
+          aria-label="SPX 30-Day Historical Performance"
+          className="lg:col-span-8 rounded-xl border border-[#1E293B] bg-[#11161F] p-5 sm:p-6"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-4">
+            <div>
+              <h2 className="font-display text-lg font-semibold text-[#F1F5F9]">
+                SPX 30-Day Historical Trend
+              </h2>
+              <p className="mt-0.5 text-xs text-[#94A3B8] font-mono-num">
+                {first30d && last30d
+                  ? `${first30d.date} to ${last30d.date} · ${history30d.length} trading sessions`
+                  : 'Daily closing trend over the last 30 days'}
+              </p>
+            </div>
+
+            {has30d && (
+              <div
+                className={`inline-flex items-center gap-1.5 font-mono-num text-sm font-semibold ${
+                  is30dPositive ? 'text-[#34D399]' : 'text-[#FB7185]'
+                }`}
+              >
+                {is30dPositive ? (
+                  <TrendingUp className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <TrendingDown className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>
+                  {sign30d}
+                  {change30d.toFixed(2)} ({sign30d}
+                  {change30dPercent.toFixed(2)}%)
+                </span>
+              </div>
+            )}
+          </div>
+
+          <SpxHistoryChart data={history30d} isPositive={is30dPositive} />
+        </section>
+
+        <section
+          aria-label="Market Sentiment"
+          className="lg:col-span-4 rounded-xl border border-[#1E293B] bg-[#11161F] p-5 sm:p-6 flex flex-col justify-between gap-4"
+        >
+          <div>
+            <h2 className="font-display text-lg font-semibold text-[#F1F5F9]">
+              Tracked Breadth &amp; Sentiment
             </h2>
-            <p className="mt-1 text-sm text-[#5A6573] font-mono-num">
-              <span>
-                {advancingCount} advancing · {decliningCount} declining
-              </span>
-              <span className="mx-1.5 text-[#CBD2D9]" aria-hidden="true">·</span>
-              <span>
-                Avg {avgChangePercent >= 0 ? '+' : ''}
-                {avgChangePercent.toFixed(2)}%
-              </span>
+            <p className="mt-2 text-sm text-[#94A3B8] font-mono-num">
+              {advancingCount} advancing · {decliningCount} declining
+            </p>
+            <p className="mt-0.5 text-xs text-[#64748B] font-mono-num">
+              Equal-weighted avg {avgChangePercent >= 0 ? '+' : ''}
+              {avgChangePercent.toFixed(2)}%
             </p>
             <div
-              className="mt-3 h-2 w-full max-w-md overflow-hidden rounded-full bg-[#FEE2E2]"
+              className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-[#F43F5E]/30"
               aria-hidden="true"
             >
               <div
-                className="h-full bg-[#0B6B4A] transition-all duration-200"
+                className="h-full bg-[#10B981] transition-all duration-200"
                 style={{ width: `${advancingWidthPercent}%` }}
               />
             </div>
           </div>
 
           <div
-            className={`inline-flex items-center gap-2 self-start sm:self-center rounded-lg px-4 py-2.5 font-display text-base font-bold shrink-0 ${
+            className={`inline-flex items-center gap-2 self-start rounded-lg px-4 py-2.5 font-display text-sm font-bold ${
               isBullish
-                ? 'bg-[#E6F3EE] text-[#0B6B4A]'
-                : 'bg-[#FEF2F2] text-[#C62828]'
+                ? 'border border-[#10B981]/35 bg-[#10B981]/15 text-[#34D399]'
+                : 'border border-[#F43F5E]/35 bg-[#F43F5E]/15 text-[#FB7185]'
             }`}
           >
             {isBullish ? (
-              <TrendingUp className="h-5 w-5" aria-hidden="true" />
+              <TrendingUp className="h-4 w-4" aria-hidden="true" />
             ) : (
-              <TrendingDown className="h-5 w-5" aria-hidden="true" />
+              <TrendingDown className="h-4 w-4" aria-hidden="true" />
             )}
             <span>{sentimentLabel}</span>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
+      {/* Market Heatmap */}
       <section
         aria-label="Market Heatmap"
-        className="rounded-xl border border-[#E2E6EA] bg-white p-5 sm:p-6"
+        className="rounded-xl border border-[#1E293B] bg-[#11161F] p-5 sm:p-6"
       >
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-4">
           <div>
-            <h2 className="font-display text-lg font-semibold text-[#121820]">
-              Market Heatmap
+            <h2 className="font-display text-lg font-semibold text-[#F1F5F9]">
+              Equities Heatmap
             </h2>
-            <p className="mt-0.5 text-xs text-[#5A6573]">
-              20 tracked stocks · color intensity scales with daily percentage move
+            <p className="mt-0.5 text-xs text-[#94A3B8]">
+              Click any tile to toggle watchlist status · intensity scales with daily move
             </p>
           </div>
 
           <div
-            className="flex items-center gap-2 text-xs text-[#5A6573] shrink-0"
+            className="flex items-center gap-2 text-xs text-[#94A3B8] shrink-0"
             aria-label="Heatmap intensity scale from declining to advancing"
           >
             <span>Declining</span>
             <div className="flex items-center gap-1" aria-hidden="true">
-              <span className="h-3 w-4 rounded-xs bg-[#8E1919]" />
-              <span className="h-3 w-4 rounded-xs bg-[#C62828]" />
-              <span className="h-3 w-4 rounded-xs bg-[#FDE0E0] border border-[#FCA5A5]" />
-              <span className="h-3 w-4 rounded-xs bg-[#ECF7F2] border border-[#C6E6D7]" />
-              <span className="h-3 w-4 rounded-xs bg-[#CBEAD9] border border-[#96D5B4]" />
-              <span className="h-3 w-4 rounded-xs bg-[#147A56]" />
-              <span className="h-3 w-4 rounded-xs bg-[#08543A]" />
+              <span className="h-3 w-4 rounded-xs bg-[#881337]" />
+              <span className="h-3 w-4 rounded-xs bg-[#F43F5E]/25" />
+              <span className="h-3 w-4 rounded-xs bg-[#10B981]/20" />
+              <span className="h-3 w-4 rounded-xs bg-[#065F46]" />
             </div>
             <span>Advancing</span>
           </div>
@@ -1024,10 +1719,7 @@ export function LiveScreen({
                 type="button"
                 onClick={() => onToggleStar(stock.symbol)}
                 aria-pressed={isStarred}
-                aria-label={`${stock.symbol} (${stock.name}): ${sign}${changePercent.toFixed(2)}%, price $${stock.price.toFixed(2)}. ${
-                  isStarred ? 'Starred in watchlist, click to remove' : 'Click to star in watchlist'
-                }`}
-                className={`group flex flex-col justify-between rounded-lg border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B6B4A] ${style.container}`}
+                className={`group flex flex-col justify-between rounded-lg border p-3 text-left transition-colors ${style.container}`}
               >
                 <div className="flex items-center justify-between gap-1.5">
                   <span className="font-display text-sm font-bold tracking-tight">
@@ -1060,9 +1752,10 @@ export function LiveScreen({
         </div>
       </section>
 
+      {/* Top Movers */}
       <section className="space-y-3">
-        <h2 className="font-display text-lg font-semibold text-[#121820]">
-          Top Movers
+        <h2 className="font-display text-lg font-semibold text-[#F1F5F9]">
+          Top Intraday Movers
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {topMovers.map((stock) => {
@@ -1070,17 +1763,19 @@ export function LiveScreen({
             const isUp = change >= 0;
             const sign = isUp ? '+' : '';
             return (
-              <div
+              <button
                 key={`mover-${stock.symbol}`}
-                className="rounded-xl border border-[#E2E6EA] bg-[#F7F8FA] p-3.5"
+                type="button"
+                onClick={() => setInspectedStock(stock)}
+                className="text-left rounded-xl border border-[#1E293B] bg-[#11161F] p-3.5 hover:border-[#10B981]/50 transition-colors"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-sm font-bold text-[#121820]">
+                  <span className="font-display text-sm font-bold text-[#F1F5F9]">
                     {stock.symbol}
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 font-mono-num text-xs font-semibold ${
-                      isUp ? 'text-[#0B6B4A]' : 'text-[#C62828]'
+                      isUp ? 'text-[#34D399]' : 'text-[#FB7185]'
                     }`}
                   >
                     {isUp ? (
@@ -1092,11 +1787,11 @@ export function LiveScreen({
                     {changePercent.toFixed(2)}%
                   </span>
                 </div>
-                <p className="mt-0.5 truncate text-xs text-[#5A6573]">
+                <p className="mt-0.5 truncate text-xs text-[#94A3B8]">
                   {stock.name}
                 </p>
                 <div className="mt-2.5 flex items-center justify-between gap-2">
-                  <p className="font-mono-num text-sm font-semibold text-[#121820]">
+                  <p className="font-mono-num text-sm font-semibold text-[#F1F5F9]">
                     ${stock.price.toFixed(2)}
                   </p>
                   <StockSparkline
@@ -1105,307 +1800,10 @@ export function LiveScreen({
                     label={`${stock.symbol} intraday price trend`}
                   />
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
-      </section>
-
-      <MarketNews stocks={stocks} spxChangePercent={spxChangePercent} />
-
-      <MarketCalendar stocks={stocks} />
-
-      <TradeIdeaGenerator
-        stocks={stocks}
-        starredSymbols={starredSymbols}
-        onToggleStar={onToggleStar}
-      />
-
-      <section className="space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          <div>
-            <div className="flex items-baseline gap-3">
-              <h2 className="font-display text-lg font-semibold text-[#121820]">
-                20 Tracked Stocks
-              </h2>
-              <span className="text-xs text-[#5A6573]">
-                Refreshes every 15s
-              </span>
-            </div>
-            <p className="mt-0.5 text-xs text-[#5A6573]">
-              {pushAlertsEnabled
-                ? notificationPermission === 'denied' ||
-                  notificationPermission === 'unsupported'
-                  ? 'In-app push alerts active (>2% move per refresh for starred stocks; browser notifications blocked).'
-                  : starredCount === 0
-                  ? 'Push alerts enabled — star at least one stock below to monitor >2% moves per refresh.'
-                  : `Push alerts active for ${starredCount} starred ${
-                      starredCount === 1 ? 'asset' : 'assets'
-                    } (>2% move per refresh cycle).`
-                : 'Star favorite stocks and enable push alerts to monitor >2% moves per refresh cycle.'}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div className="inline-flex items-center gap-1.5">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={pushAlertsEnabled}
-                onClick={onTogglePushAlerts}
-                className={`inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-                  pushAlertsEnabled
-                    ? 'border-[#0B6B4A]/40 bg-[#E6F3EE] text-[#0B6B4A] hover:bg-[#D8ECE4]'
-                    : 'border-[#E2E6EA] bg-white text-[#5A6573] hover:bg-[#F7F8FA] hover:text-[#121820]'
-                }`}
-              >
-                {pushAlertsEnabled ? (
-                  <BellRing className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                ) : (
-                  <BellOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                )}
-                <span>Push Alerts (&gt;2%)</span>
-                <span
-                  aria-hidden="true"
-                  className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
-                    pushAlertsEnabled ? 'bg-[#0B6B4A]' : 'bg-[#CBD2D9]'
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
-                      pushAlertsEnabled ? 'translate-x-3.5' : 'translate-x-0.5'
-                    }`}
-                  />
-                </span>
-              </button>
-
-              {pushAlertsEnabled && (
-                <button
-                  type="button"
-                  onClick={onTestPushAlert}
-                  className="inline-flex h-10 items-center justify-center rounded-lg border border-[#E2E6EA] bg-white px-2.5 text-xs font-semibold text-[#121820] hover:bg-[#F7F8FA] whitespace-nowrap"
-                >
-                  Test
-                </button>
-              )}
-            </div>
-
-            <div
-              role="group"
-              aria-label="Filter stocks by watchlist"
-              className="inline-flex h-10 rounded-lg border border-[#E2E6EA] bg-[#F7F8FA] p-0.5 shrink-0"
-            >
-              <button
-                type="button"
-                onClick={() => setWatchlistFilter('all')}
-                aria-pressed={watchlistFilter === 'all'}
-                className={`rounded-md px-3.5 text-xs font-semibold transition-colors whitespace-nowrap font-mono-num ${
-                  watchlistFilter === 'all'
-                    ? 'bg-white text-[#121820] shadow-xs'
-                    : 'text-[#5A6573] hover:text-[#121820]'
-                }`}
-              >
-                All ({stocks.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setWatchlistFilter('starred')}
-                aria-pressed={watchlistFilter === 'starred'}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3.5 text-xs font-semibold transition-colors whitespace-nowrap font-mono-num ${
-                  watchlistFilter === 'starred'
-                    ? 'bg-white text-[#0B6B4A] shadow-xs'
-                    : 'text-[#5A6573] hover:text-[#121820]'
-                }`}
-              >
-                <Star
-                  className={`h-3.5 w-3.5 ${
-                    watchlistFilter === 'starred'
-                      ? 'fill-[#F59E0B] text-[#F59E0B]'
-                      : 'text-[#5A6573]'
-                  }`}
-                  aria-hidden="true"
-                />
-                <span>Starred ({starredCount})</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-[#E2E6EA] bg-[#F7F8FA] p-4 space-y-3">
-          <div
-            role="group"
-            aria-label="Filter tracked stocks by sector"
-            className="flex flex-wrap items-center gap-1.5"
-          >
-            <button
-              type="button"
-              onClick={() => setSectorFilter('ALL')}
-              aria-pressed={sectorFilter === 'ALL'}
-              className={`inline-flex h-8 items-center rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap font-mono-num ${
-                sectorFilter === 'ALL'
-                  ? 'border-[#0B6B4A] bg-[#0B6B4A] text-white'
-                  : 'border-[#E2E6EA] bg-white text-[#5A6573] hover:bg-[#F7F8FA] hover:text-[#121820]'
-              }`}
-            >
-              All Sectors ({attributeScopedStocks.length})
-            </button>
-            {STOCK_SECTORS.map((sector) => {
-              const active = sectorFilter === sector;
-              const count = sectorCounts[sector];
-              return (
-                <button
-                  key={sector}
-                  type="button"
-                  onClick={() => setSectorFilter(sector)}
-                  aria-pressed={active}
-                  className={`inline-flex h-8 items-center rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap font-mono-num ${
-                    active
-                      ? 'border-[#0B6B4A] bg-[#E6F3EE] text-[#0B6B4A]'
-                      : 'border-[#E2E6EA] bg-white text-[#5A6573] hover:bg-[#F7F8FA] hover:text-[#121820]'
-                  }`}
-                >
-                  {sector} ({count})
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 border-t border-[#E2E6EA] pt-3 items-end">
-            <div>
-              <label
-                htmlFor="filter-market-cap"
-                className="block text-xs font-medium text-[#5A6573] mb-1"
-              >
-                Market Cap
-              </label>
-              <select
-                id="filter-market-cap"
-                value={marketCapFilter}
-                onChange={(e) =>
-                  setMarketCapFilter(e.target.value as MarketCapRange)
-                }
-                className="h-9 w-full rounded-lg border border-[#E2E6EA] bg-white px-2.5 text-xs font-medium text-[#121820] focus:border-[#0B6B4A] focus:outline-none"
-              >
-                <option value="ALL">All Market Caps</option>
-                <option value="mega">Mega Cap ($1T+)</option>
-                <option value="large">Large Cap ($500B – $1T)</option>
-                <option value="under500b">Under $500B</option>
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="filter-daily-volume"
-                className="block text-xs font-medium text-[#5A6573] mb-1"
-              >
-                Daily Volume
-              </label>
-              <select
-                id="filter-daily-volume"
-                value={volumeFilter}
-                onChange={(e) =>
-                  setVolumeFilter(e.target.value as VolumeRange)
-                }
-                className="h-9 w-full rounded-lg border border-[#E2E6EA] bg-white px-2.5 text-xs font-medium text-[#121820] focus:border-[#0B6B4A] focus:outline-none"
-              >
-                <option value="ALL">All Volumes</option>
-                <option value="under5m">Under 5M shares</option>
-                <option value="5m_25m">5M – 25M shares</option>
-                <option value="25m_plus">25M+ shares</option>
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="filter-dividend-yield"
-                className="block text-xs font-medium text-[#5A6573] mb-1"
-              >
-                Dividend Yield
-              </label>
-              <select
-                id="filter-dividend-yield"
-                value={dividendFilter}
-                onChange={(e) =>
-                  setDividendFilter(e.target.value as DividendYieldRange)
-                }
-                className="h-9 w-full rounded-lg border border-[#E2E6EA] bg-white px-2.5 text-xs font-medium text-[#121820] focus:border-[#0B6B4A] focus:outline-none"
-              >
-                <option value="ALL">All Yields</option>
-                <option value="none">No Dividend (0%)</option>
-                <option value="low_mod">0.01% – 1.50%</option>
-                <option value="high">Over 1.50%</option>
-              </select>
-            </div>
-
-            <div className="flex items-center justify-between lg:justify-end gap-3 h-9">
-              <span className="font-mono-num text-xs text-[#5A6573] whitespace-nowrap">
-                Showing <strong className="text-[#121820]">{displayedStocks.length}</strong> of {stocks.length}
-              </span>
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={handleResetFilters}
-                  className="text-xs font-semibold text-[#0B6B4A] hover:underline whitespace-nowrap"
-                >
-                  Reset Filters
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {displayedStocks.length === 0 ? (
-          <div className="rounded-xl border border-[#E2E6EA] bg-white p-8 text-center">
-            <Star
-              className="mx-auto h-6 w-6 text-[#9AA5B1]"
-              aria-hidden="true"
-            />
-            <p className="mt-2.5 font-display text-sm font-semibold text-[#121820]">
-              No tracked stocks match your current filters
-            </p>
-            <p className="mt-1 text-xs text-[#5A6573]">
-              Try widening your Market Cap, Daily Volume, Dividend Yield, Sector, or Watchlist filters.
-            </p>
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="mt-4 inline-flex h-10 items-center justify-center rounded-lg bg-[#0B6B4A] px-4 text-xs font-semibold text-white hover:bg-[#09593D]"
-            >
-              Show All 20 Stocks
-            </button>
-          </div>
-        ) : (
-          <div className="rounded-xl border border-[#E2E6EA] bg-white overflow-x-auto">
-            <table className="w-full min-w-[960px] border-collapse">
-              <thead>
-                <tr className="bg-[#F7F8FA] text-left text-xs font-semibold text-[#5A6573]">
-                  <th className="py-3 pl-4 pr-2 w-12 text-center">
-                    <span className="sr-only">Watchlist</span>
-                  </th>
-                  <th className="py-3 px-3">Symbol</th>
-                  <th className="py-3 px-4">Company</th>
-                  <th className="py-3 px-3">Sector</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">Market Cap</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">Volume</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">Div. Yield</th>
-                  <th className="py-3 px-4 text-right">Trend (7D) · Price</th>
-                  <th className="py-3 px-4 text-right">Change ($)</th>
-                  <th className="py-3 pl-4 pr-5 text-right">Change (%)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {displayedStocks.map((stock) => (
-                  <StockRow
-                    key={stock.symbol}
-                    stock={stock}
-                    isStarred={starredSet.has(stock.symbol)}
-                    onToggleStar={onToggleStar}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </section>
 
       <StockComparisonChart stocks={stocks} starredSymbols={starredSymbols} />
@@ -1416,13 +1814,29 @@ export function LiveScreen({
         onToggleStar={onToggleStar}
       />
 
-      <DisclaimerBanner text="Market quotes via Yahoo Finance (intraday / delayed). This is not financial advice." />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <MarketNews stocks={stocks} spxChangePercent={spxChangePercent} />
+        <MarketCalendar stocks={stocks} />
+      </div>
+
+      <DisclaimerBanner
+        text={`Intraday: ${attribution?.intradaySource ?? source} · Historical: ${
+          attribution?.historicalSource ?? 'Daily OHLCV'
+        }. Market data is for informational research only, never investment advice.`}
+      />
 
       <NotificationHistoryModal
         isOpen={isHistoryOpen}
         entries={notificationHistory}
         onClose={() => setIsHistoryOpen(false)}
         onClearHistory={onClearNotificationHistory}
+      />
+
+      <StockAnalysisModal
+        stock={inspectedStock}
+        isStarred={inspectedStock ? starredSet.has(inspectedStock.symbol) : false}
+        onToggleStar={onToggleStar}
+        onClose={() => setInspectedStock(null)}
       />
     </div>
   );

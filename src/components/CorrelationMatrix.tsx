@@ -84,8 +84,8 @@ function describeCorrelation(r: number | null): {
     return {
       label: 'Unavailable',
       insight: 'Insufficient overlapping 7-day closing data to calculate correlation.',
-      textClass: 'text-[#5A6573]',
-      barClass: 'bg-[#CBD2D9]',
+      textClass: 'text-[#94A3B8]',
+      barClass: 'bg-[#64748B]',
     };
   }
 
@@ -94,39 +94,39 @@ function describeCorrelation(r: number | null): {
     return {
       label: 'Strong Positive',
       insight: 'Prices moved closely in the same direction over the last 7 days.',
-      textClass: 'text-[#0B6B4A]',
-      barClass: 'bg-[#0B6B4A]',
+      textClass: 'text-[#34D399]',
+      barClass: 'bg-[#10B981]',
     };
   }
   if (r >= 0.35) {
     return {
       label: 'Moderate Positive',
       insight: 'Moderate tendency to move together across recent sessions.',
-      textClass: 'text-[#0B6B4A]',
-      barClass: 'bg-[#147A56]',
+      textClass: 'text-[#34D399]',
+      barClass: 'bg-[#059669]',
     };
   }
   if (abs < 0.35) {
     return {
       label: 'Low / Uncorrelated',
       insight: 'Little linear relationship in 7-day price movements; helps reduce concentration.',
-      textClass: 'text-[#121820]',
-      barClass: 'bg-[#5A6573]',
+      textClass: 'text-[#F1F5F9]',
+      barClass: 'bg-[#38BDF8]',
     };
   }
   if (r <= -0.7) {
     return {
       label: 'Strong Negative',
       insight: 'Prices moved strongly in opposite directions over the last 7 days.',
-      textClass: 'text-[#C62828]',
-      barClass: 'bg-[#C62828]',
+      textClass: 'text-[#FB7185]',
+      barClass: 'bg-[#F43F5E]',
     };
   }
   return {
     label: 'Moderate Negative',
     insight: 'Moderate inverse price movement across recent sessions.',
-    textClass: 'text-[#C62828]',
-    barClass: 'bg-[#C62828]',
+    textClass: 'text-[#FB7185]',
+    barClass: 'bg-[#E11D48]',
   };
 }
 
@@ -136,28 +136,28 @@ function getMatrixCellClasses(
   isSelectedPair: boolean
 ): string {
   const selectedRing = isSelectedPair
-    ? 'ring-2 ring-inset ring-[#121820]'
+    ? 'ring-2 ring-inset ring-[#38BDF8]'
     : '';
 
   if (isDiagonal) {
-    return `bg-[#F7F8FA] text-[#5A6573] ${selectedRing}`;
+    return `bg-[#161D28] text-[#64748B] ${selectedRing}`;
   }
   if (r === null) {
-    return `bg-white text-[#9AA5B1] ${selectedRing}`;
+    return `bg-[#0A0E14] text-[#475569] ${selectedRing}`;
   }
   if (r >= 0.7) {
-    return `bg-[#D8ECE4] text-[#08543A] font-bold ${selectedRing}`;
+    return `bg-[#10B981]/25 text-[#6EE7B7] font-bold ${selectedRing}`;
   }
   if (r >= 0.35) {
-    return `bg-[#ECF7F2] text-[#0B6B4A] font-semibold ${selectedRing}`;
+    return `bg-[#10B981]/12 text-[#34D399] font-semibold ${selectedRing}`;
   }
   if (r <= -0.7) {
-    return `bg-[#FEE2E2] text-[#8E1919] font-bold ${selectedRing}`;
+    return `bg-[#F43F5E]/25 text-[#FDA4AF] font-bold ${selectedRing}`;
   }
   if (r <= -0.35) {
-    return `bg-[#FEF2F2] text-[#C62828] font-semibold ${selectedRing}`;
+    return `bg-[#F43F5E]/12 text-[#FB7185] font-semibold ${selectedRing}`;
   }
-  return `bg-white text-[#5A6573] ${selectedRing}`;
+  return `bg-[#0A0E14] text-[#94A3B8] ${selectedRing}`;
 }
 
 function formatCorrelation(r: number | null): string {
@@ -191,7 +191,7 @@ export function CorrelationMatrix({
     }
 
     const valid = new Set(starredStocks.map((s) => s.symbol));
-    let nextA = valid.has(symbolA) ? symbolA : starredStocks[0].symbol;
+    const nextA = valid.has(symbolA) ? symbolA : starredStocks[0].symbol;
     let nextB = valid.has(symbolB)
       ? symbolB
       : starredStocks.find((s) => s.symbol !== nextA)?.symbol ??
@@ -246,17 +246,17 @@ export function CorrelationMatrix({
   return (
     <section
       aria-label="Watchlist 7-Day Correlation Matrix"
-      className="rounded-xl border border-[#E2E6EA] bg-white p-5 sm:p-6 space-y-5"
+      className="rounded-xl border border-[#1E293B] bg-[#11161F] p-5 sm:p-6 space-y-5"
     >
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <Grid className="h-4 w-4 text-[#0B6B4A]" aria-hidden="true" />
-            <h2 className="font-display text-lg font-semibold text-[#121820]">
-              Correlation Matrix
+            <Grid className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
+            <h2 className="font-display text-lg font-semibold text-[#F1F5F9]">
+              Watchlist Correlation Matrix
             </h2>
           </div>
-          <p className="mt-0.5 text-xs text-[#5A6573]">
+          <p className="mt-0.5 text-xs text-[#94A3B8]">
             7-day Pearson price correlation (−1.00 to +1.00) across your starred watchlist stocks
           </p>
         </div>
@@ -276,7 +276,7 @@ export function CorrelationMatrix({
                 }
                 setSymbolA(next);
               }}
-              className="font-mono-num h-10 rounded-lg border border-[#E2E6EA] bg-white px-3 text-xs font-bold text-[#121820] focus:border-[#0B6B4A] focus:outline-none"
+              className="font-mono-num h-10 rounded-lg border border-[#1E293B] bg-[#0A0E14] px-3 text-xs font-bold text-[#F1F5F9] focus:border-[#10B981] focus:outline-none"
             >
               {starredStocks.map((s) => (
                 <option key={`corr-a-${s.symbol}`} value={s.symbol}>
@@ -289,7 +289,7 @@ export function CorrelationMatrix({
               type="button"
               onClick={handleSwap}
               aria-label="Swap selected watchlist stocks"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#E2E6EA] bg-[#F7F8FA] text-[#5A6573] hover:bg-[#E6F3EE] hover:text-[#0B6B4A]"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#1E293B] bg-[#0A0E14] text-[#94A3B8] hover:border-[#2B384B] hover:text-[#34D399]"
             >
               <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -307,7 +307,7 @@ export function CorrelationMatrix({
                 }
                 setSymbolB(next);
               }}
-              className="font-mono-num h-10 rounded-lg border border-[#E2E6EA] bg-white px-3 text-xs font-bold text-[#121820] focus:border-[#0B6B4A] focus:outline-none"
+              className="font-mono-num h-10 rounded-lg border border-[#1E293B] bg-[#0A0E14] px-3 text-xs font-bold text-[#F1F5F9] focus:border-[#10B981] focus:outline-none"
             >
               {starredStocks.map((s) => (
                 <option key={`corr-b-${s.symbol}`} value={s.symbol}>
@@ -320,23 +320,23 @@ export function CorrelationMatrix({
       </div>
 
       {!hasWatchlistPair || !stockA || !stockB || !pairCorrelation ? (
-        <div className="rounded-xl border border-dashed border-[#CBD2D9] bg-[#F7F8FA]/60 p-7 text-center">
+        <div className="rounded-xl border border-dashed border-[#2B384B] bg-[#0A0E14] p-7 text-center">
           <Star
-            className="mx-auto h-6 w-6 text-[#9AA5B1]"
+            className="mx-auto h-6 w-6 text-[#FBBF24]"
             aria-hidden="true"
           />
-          <p className="mt-2.5 font-display text-sm font-semibold text-[#121820]">
+          <p className="mt-2.5 font-display text-sm font-semibold text-[#F1F5F9]">
             {starredStocks.length === 1
               ? `1 stock in watchlist (${starredStocks[0].symbol}) — star 1 more to compute correlation`
               : 'Star at least 2 stocks to unlock your Watchlist Correlation Matrix'}
           </p>
-          <p className="mt-1 max-w-lg mx-auto text-xs text-[#5A6573] leading-relaxed">
-            Use the star toggle in the 20 Tracked Stocks table or Market Heatmap above to build your watchlist, or load sample stocks to inspect their 7-day price correlation.
+          <p className="mt-1 max-w-lg mx-auto text-xs text-[#94A3B8] leading-relaxed">
+            Use the star toggle in the Screener table or Market Heatmap above to build your watchlist, or load sample stocks to inspect their 7-day price correlation.
           </p>
           <button
             type="button"
             onClick={handleQuickPopulateWatchlist}
-            className="mt-4 inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#0B6B4A] px-4 text-xs font-semibold text-white hover:bg-[#09593D] transition-colors"
+            className="mt-4 inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#10B981] px-4 text-xs font-semibold text-[#06130E] hover:bg-[#34D399] transition-colors"
           >
             <Star className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Add Sample Watchlist Stocks</span>
@@ -344,10 +344,10 @@ export function CorrelationMatrix({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 rounded-xl border border-[#E2E6EA] bg-[#F7F8FA] p-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 rounded-xl border border-[#1E293B] bg-[#161D28] p-4">
             <div className="lg:col-span-5 flex flex-col justify-between gap-2">
               <div>
-                <p className="text-xs font-medium text-[#5A6573]">
+                <p className="text-xs font-medium text-[#94A3B8]">
                   Selected Pair · {stockA.symbol} &amp; {stockB.symbol}
                 </p>
                 <div className="mt-1 flex items-baseline gap-2.5">
@@ -361,41 +361,41 @@ export function CorrelationMatrix({
                   </span>
                 </div>
               </div>
-              <p className="font-mono-num text-xs text-[#5A6573]">
+              <p className="font-mono-num text-xs text-[#94A3B8]">
                 {pairCorrelation.sampleCount >= 2
                   ? `Calculated across ${pairCorrelation.sampleCount} aligned daily closes (${pairCorrelation.dates[0]} to ${pairCorrelation.dates[pairCorrelation.dates.length - 1]})`
                   : 'Insufficient aligned 7-day price points'}
               </p>
             </div>
 
-            <div className="lg:col-span-7 flex flex-col justify-center gap-2.5 lg:border-l lg:border-[#E2E6EA] lg:pl-5">
-              <div className="flex items-center justify-between font-mono-num text-[11px] text-[#5A6573]">
+            <div className="lg:col-span-7 flex flex-col justify-center gap-2.5 lg:border-l lg:border-[#1E293B] lg:pl-5">
+              <div className="flex items-center justify-between font-mono-num text-[11px] text-[#94A3B8]">
                 <span>−1.00 (Inverse)</span>
                 <span>0.00 (Uncorrelated)</span>
                 <span>+1.00 (Identical)</span>
               </div>
               <div
-                className="relative h-2.5 w-full rounded-full bg-[#E2E6EA]"
+                className="relative h-2.5 w-full rounded-full bg-[#1E293B]"
                 aria-hidden="true"
               >
                 <div
-                  className="absolute top-0 bottom-0 left-1/2 w-px bg-[#9AA5B1]"
+                  className="absolute top-0 bottom-0 left-1/2 w-px bg-[#64748B]"
                 />
                 {pairCorrelation.r !== null && (
                   <div
-                    className={`absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-xs ${descriptor.barClass}`}
+                    className={`absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#0A0E14] shadow-sm ${descriptor.barClass}`}
                     style={{ left: `${gaugePositionPercent}%` }}
                   />
                 )}
               </div>
-              <p className="text-xs text-[#5A6573] leading-relaxed">
+              <p className="text-xs text-[#94A3B8] leading-relaxed">
                 {descriptor.insight}
               </p>
             </div>
           </div>
 
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5A6573]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8]">
               <span>
                 Pairwise 7-day matrix ({starredStocks.length} watchlist{' '}
                 {starredStocks.length === 1 ? 'stock' : 'stocks'})
@@ -403,22 +403,22 @@ export function CorrelationMatrix({
               <span>Click any off-diagonal cell to inspect that pair</span>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-[#E2E6EA]">
+            <div className="overflow-x-auto rounded-xl border border-[#1E293B]">
               <table className="w-full border-collapse text-xs font-mono-num">
                 <thead>
-                  <tr className="bg-[#F7F8FA] text-[#121820]">
-                    <th className="sticky left-0 z-10 border-b border-r border-[#E2E6EA] bg-[#F7F8FA] px-3 py-2.5 text-left font-display font-semibold text-[#5A6573]">
+                  <tr className="bg-[#161D28] text-[#F1F5F9]">
+                    <th className="sticky left-0 z-10 border-b border-r border-[#1E293B] bg-[#161D28] px-3 py-2.5 text-left font-display font-semibold text-[#94A3B8]">
                       Ticker
                     </th>
                     {starredStocks.map((colStock) => (
                       <th
                         key={`col-${colStock.symbol}`}
                         scope="col"
-                        className={`border-b border-[#E2E6EA] px-3 py-2.5 text-center font-display font-bold whitespace-nowrap ${
+                        className={`border-b border-[#1E293B] px-3 py-2.5 text-center font-display font-bold whitespace-nowrap ${
                           colStock.symbol === stockA.symbol ||
                           colStock.symbol === stockB.symbol
-                            ? 'text-[#0B6B4A]'
-                            : 'text-[#121820]'
+                            ? 'text-[#34D399]'
+                            : 'text-[#F1F5F9]'
                         }`}
                       >
                         {colStock.symbol}
@@ -432,17 +432,17 @@ export function CorrelationMatrix({
                       key={`row-${rowStock.symbol}`}
                       className={
                         rowIdx < starredStocks.length - 1
-                          ? 'border-b border-[#E2E6EA]'
+                          ? 'border-b border-[#1E293B]'
                           : ''
                       }
                     >
                       <th
                         scope="row"
-                        className={`sticky left-0 z-10 border-r border-[#E2E6EA] bg-[#F7F8FA] px-3 py-2.5 text-left font-display font-bold whitespace-nowrap ${
+                        className={`sticky left-0 z-10 border-r border-[#1E293B] bg-[#161D28] px-3 py-2.5 text-left font-display font-bold whitespace-nowrap ${
                           rowStock.symbol === stockA.symbol ||
                           rowStock.symbol === stockB.symbol
-                            ? 'text-[#0B6B4A]'
-                            : 'text-[#121820]'
+                            ? 'text-[#34D399]'
+                            : 'text-[#F1F5F9]'
                         }`}
                       >
                         {rowStock.symbol}
@@ -489,7 +489,7 @@ export function CorrelationMatrix({
                                 setSymbolB(colStock.symbol);
                               }}
                               aria-label={`Select ${rowStock.symbol} and ${colStock.symbol} correlation (${formatCorrelation(cellCorr.r)})`}
-                              className="w-full px-3 py-2.5 text-center transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0B6B4A]"
+                              className="w-full px-3 py-2.5 text-center transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#10B981]"
                             >
                               {formatCorrelation(cellCorr.r)}
                             </button>

@@ -22,8 +22,8 @@ interface QuestionBlockProps {
 
 function QuestionBlock({ title, options, selected, onSelect }: QuestionBlockProps) {
   return (
-    <section className="rounded-xl border border-[#E2E6EA] bg-white p-5">
-      <h2 className="font-display text-sm font-semibold text-[#121820]">
+    <section className="rounded-xl border border-[#1E293B] bg-[#11161F] p-5">
+      <h2 className="font-display text-sm font-semibold text-[#F1F5F9]">
         {title}
       </h2>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -37,8 +37,8 @@ function QuestionBlock({ title, options, selected, onSelect }: QuestionBlockProp
               aria-pressed={isSelected}
               className={`h-10 rounded-lg border px-4 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                 isSelected
-                  ? 'border-[#0B6B4A] bg-[#E6F3EE] text-[#0B6B4A] font-semibold'
-                  : 'border-[#E2E6EA] bg-white text-[#121820] hover:bg-[#F7F8FA]'
+                  ? 'border-[#10B981] bg-[#10B981]/15 text-[#34D399] font-semibold'
+                  : 'border-[#1E293B] bg-[#0A0E14] text-[#94A3B8] hover:text-[#F1F5F9]'
               }`}
             >
               {option}
@@ -62,12 +62,12 @@ export function QuizScreen({
 }: QuizScreenProps) {
   return (
     <div className="space-y-6">
-      <div className="border-b border-[#E2E6EA] pb-5">
-        <h1 className="font-display text-2xl font-bold text-[#121820]">
+      <div className="border-b border-[#1E293B] pb-5">
+        <h1 className="font-display text-2xl font-bold text-[#F1F5F9]">
           Broker Match Quiz
         </h1>
-        <p className="mt-1 text-sm text-[#5A6573]">
-          Answer 4 quick questions to see your top 2 matched brokers.
+        <p className="mt-1 text-sm text-[#94A3B8]">
+          Answer 4 criteria questions to rank your top 2 verified broker matches.
         </p>
       </div>
 
@@ -101,7 +101,7 @@ export function QuizScreen({
           <button
             type="button"
             onClick={onSubmit}
-            className="h-11 w-full rounded-lg bg-[#0B6B4A] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#09593D]"
+            className="h-11 w-full rounded-lg bg-[#10B981] px-5 text-sm font-semibold text-[#06130E] transition-colors hover:bg-[#34D399]"
           >
             Show Top 2 Brokers
           </button>
@@ -109,12 +109,12 @@ export function QuizScreen({
 
         <aside className="lg:col-span-5">
           {state.submitted ? (
-            <section className="rounded-xl border border-[#E2E6EA] bg-[#F7F8FA] p-5 space-y-4">
+            <section className="rounded-xl border border-[#1E293B] bg-[#161D28] p-5 space-y-4">
               <div>
-                <h2 className="font-display text-lg font-bold text-[#0B6B4A]">
+                <h2 className="font-display text-lg font-bold text-[#34D399]">
                   Your Top 2 Matches
                 </h2>
-                <p className="mt-0.5 text-xs text-[#5A6573]">
+                <p className="mt-0.5 text-xs text-[#94A3B8]">
                   Matched for {state.country} · {state.budget} · {state.whatToTrade}
                 </p>
               </div>
@@ -130,12 +130,13 @@ export function QuizScreen({
               </div>
             </section>
           ) : (
-            <section className="rounded-xl border border-[#E2E6EA] bg-[#F7F8FA] p-6">
-              <h2 className="font-display text-base font-semibold text-[#121820]">
+            <section className="rounded-xl border border-[#1E293B] bg-[#161D28] p-6">
+              <h2 className="font-display text-base font-semibold text-[#F1F5F9]">
                 Ready to match
               </h2>
-              <p className="mt-1.5 text-sm text-[#5A6573] leading-relaxed">
-                Select your experience level, starting budget, preferred markets, and country, then click <strong className="text-[#121820]">Show Top 2 Brokers</strong>.
+              <p className="mt-1.5 text-sm text-[#94A3B8] leading-relaxed">
+                Select your experience level, starting budget, preferred markets, and country, then click{' '}
+                <strong className="text-[#F1F5F9]">Show Top 2 Brokers</strong>.
               </p>
             </section>
           )}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BellRing,
   BookOpen,
+  Briefcase,
   Building2,
   Calculator,
   HelpCircle,
@@ -22,6 +23,11 @@ import {
   calculateYearlyCosts,
   getQuizTop2Brokers,
 } from './data/brokers';
+import {
+  PortfolioAccount,
+  PortfolioTransaction,
+  createStarterPortfolios,
+} from './lib/portfolioMath';
 import { HomeScreen } from './screens/HomeScreen';
 import { BrokersScreen } from './screens/BrokersScreen';
 import { BrokerDetailScreen } from './screens/BrokerDetailScreen';
@@ -30,9 +36,18 @@ import { CalculatorScreen } from './screens/CalculatorScreen';
 import { QuizScreen } from './screens/QuizScreen';
 import { LiveScreen } from './screens/LiveScreen';
 import { TradeJournalScreen } from './screens/TradeJournalScreen';
+import { PortfolioScreen } from './screens/PortfolioScreen';
 import { playPriceAlertChime, unlockAudioContext } from './utils/soundAlerts';
 
-type TabRoute = 'home' | 'brokers' | 'calculator' | 'quiz' | 'live' | 'journal';
+type TabRoute =
+  | 'home'
+  | 'brokers'
+  | 'portfolio'
+  | 'calculator'
+  | 'quiz'
+  | 'live'
+  | 'journal';
+
 type ViewRoute =
   | { type: 'tab'; tab: TabRoute }
   | { type: 'detail'; brokerId: string; returnTo: TabRoute }
@@ -41,11 +56,14 @@ type ViewRoute =
 const NAV_ITEMS: { id: TabRoute; label: string; icon: typeof Home }[] = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'brokers', label: 'Brokers', icon: Building2 },
+  { id: 'portfolio', label: 'Portfolio', icon: Briefcase },
   { id: 'calculator', label: 'Calculator', icon: Calculator },
   { id: 'quiz', label: 'Quiz', icon: HelpCircle },
   { id: 'live', label: 'Live', icon: LineChart },
   { id: 'journal', label: 'Journal', icon: BookOpen },
 ];
+
+const PORTFOLIOS_STORAGE_KEY = 'brokerhub_portfolios_v2';
 
 export default function App() {
   const [route, setRoute] = useState<ViewRoute>({ type: 'tab', tab: 'home' });
@@ -77,10 +95,11 @@ export default function App() {
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [spxAlert, setSpxAlert] = useState<SpxPriceAlert | null>(null);
   const [alertToast, setAlertToast] = useState<SpxAlertToast | null>(null);
+
   const [starredSymbols, setStarredSymbols] = useState<string[]>(() => {
     try {
       const saved = window.localStorage.getItem('brokerhub_watchlist');
-      if (!saved) return [];
+      if (!saved) return ['AAPL', 'MSFT', 'NVDA', 'JPM'];
       const parsed = JSON.parse(saved);
       return Array.isArray(parsed)
         ? parsed.filter((item): item is string => typeof item === 'string')
@@ -100,6 +119,138 @@ export default function App() {
       // Ignore storage errors in restricted environments
     }
   }, [starredSymbols]);
+
+  const [portfolios, setPortfolios] = useState<PortfolioAccount[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(PORTFOLIOS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Fall back to starter portfolios
+    }
+    return createStarterPortfolios();
+  });
+
+  const [activePortfolioId, setActivePortfolioId] = useState<string>(
+    () => portfolios[0]?.id ?? 'sim-core'
+  );
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        PORTFOLIOS_STORAGE_KEY,
+        JSON.stringify(portfolios)
+      );
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }, [portfolios]);
+
+  const handleCreatePortfolio = useCallback(
+    (name: string, description: string, initialCash: number) => {
+      const id = `sim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const nowIso = new Date().toISOString();
+      const created: PortfolioAccount = {
+        id,
+        name,
+        description,
+        accountType: 'SIMULATED',
+        createdAt: nowIso,
+        transactions:
+          initialCash > 0
+            ? [
+                {
+                  id: `${id}-init`,
+                  date: todayIso,
+                  type: 'DEPOSIT',
+                  amountUsd: initialCash,
+                  feeUsd: 0,
+                  notes: 'Initial simulated capital allocation',
+                  createdAt: nowIso,
+                },
+              ]
+            : [],
+      };
+      setPortfolios((prev) => [...prev, created]);
+      setActivePortfolioId(id);
+    },
+    []
+  );
+
+  const handleDeletePortfolio = useCallback(
+    (id: string) => {
+      setPortfolios((prev) => {
+        if (prev.length <= 1) return prev;
+        const next = prev.filter((p) => p.id !== id);
+        if (activePortfolioId === id && next[0]) {
+          setActivePortfolioId(next[0].id);
+        }
+        return next;
+      });
+    },
+    [activePortfolioId]
+  );
+
+  const handleAddPortfolioTransaction = useCallback(
+    (
+      portfolioId: string,
+      tx: Omit<PortfolioTransaction, 'id' | 'createdAt'>
+    ) => {
+      const created: PortfolioTransaction = {
+        ...tx,
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        createdAt: new Date().toISOString(),
+      };
+      setPortfolios((prev) =>
+        prev.map((p) =>
+          p.id === portfolioId
+            ? { ...p, transactions: [...p.transactions, created] }
+            : p
+        )
+      );
+    },
+    []
+  );
+
+  const handleImportPortfolioTransactions = useCallback(
+    (
+      portfolioId: string,
+      txs: Array<Omit<PortfolioTransaction, 'id' | 'createdAt'>>
+    ) => {
+      const nowIso = new Date().toISOString();
+      const created: PortfolioTransaction[] = txs.map((tx, idx) => ({
+        ...tx,
+        id: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: nowIso,
+      }));
+      setPortfolios((prev) =>
+        prev.map((p) =>
+          p.id === portfolioId
+            ? { ...p, transactions: [...p.transactions, ...created] }
+            : p
+        )
+      );
+    },
+    []
+  );
+
+  const handleDeletePortfolioTransaction = useCallback(
+    (portfolioId: string, txId: string) => {
+      setPortfolios((prev) =>
+        prev.map((p) =>
+          p.id === portfolioId
+            ? { ...p, transactions: p.transactions.filter((t) => t.id !== txId) }
+            : p
+        )
+      );
+    },
+    []
+  );
 
   const [pushAlertsEnabled, setPushAlertsEnabled] = useState<boolean>(() => {
     try {
@@ -124,7 +275,7 @@ export default function App() {
         String(pushAlertsEnabled)
       );
     } catch {
-      // Ignore storage errors in restricted environments
+      // Ignore storage errors
     }
   }, [pushAlertsEnabled]);
 
@@ -144,7 +295,7 @@ export default function App() {
         String(soundAlertsEnabled)
       );
     } catch {
-      // Ignore storage errors in restricted environments
+      // Ignore storage errors
     }
   }, [soundAlertsEnabled]);
 
@@ -168,7 +319,7 @@ export default function App() {
         JSON.stringify(notificationHistory.slice(0, 10))
       );
     } catch {
-      // Ignore storage errors in restricted environments
+      // Ignore storage errors
     }
   }, [notificationHistory]);
 
@@ -209,7 +360,7 @@ export default function App() {
         JSON.stringify(tradeJournal)
       );
     } catch {
-      // Ignore storage errors in restricted environments
+      // Ignore storage errors
     }
   }, [tradeJournal]);
 
@@ -270,168 +421,178 @@ export default function App() {
     return () => window.clearTimeout(timeout);
   }, [alertToast]);
 
-  const loadMarketData = useCallback(async (isInitial: boolean) => {
-    if (isInitial) {
-      setMarketLoading(true);
-    } else {
-      setMarketRefreshing(true);
-    }
-
-    try {
-      const response = await fetch('/api/market', { cache: 'no-store' });
-      const payload = await response.json();
-      if (!response.ok) {
-        throw new Error(payload?.error || `HTTP ${response.status}`);
+  const loadMarketData = useCallback(
+    async (isInitial: boolean) => {
+      if (isInitial) {
+        setMarketLoading(true);
+      } else {
+        setMarketRefreshing(true);
       }
 
-      const snapshot = payload as MarketSnapshot;
-      const prev = spxPriceRef.current;
-      const next = snapshot.spx.price;
-      spxPriceRef.current = next;
-
-      const prevStockPrices = prevStockPricesRef.current;
-      const nextStockPrices = new Map<string, number>();
-      for (const stock of snapshot.stocks) {
-        nextStockPrices.set(stock.symbol, stock.price);
-      }
-      prevStockPricesRef.current = nextStockPrices;
-
-      setMarketData(snapshot);
-      setMarketError(null);
-
-      if (prevStockPrices && pushAlertsEnabledRef.current) {
-        const starred = new Set(starredSymbolsRef.current);
-        const significantMoves: Array<{
-          symbol: string;
-          name: string;
-          prevPrice: number;
-          nextPrice: number;
-          pct: number;
-        }> = [];
-
-        for (const stock of snapshot.stocks) {
-          if (!starred.has(stock.symbol)) continue;
-          const previousPrice = prevStockPrices.get(stock.symbol);
-          if (previousPrice === undefined || previousPrice <= 0) continue;
-          const cyclePct = ((stock.price - previousPrice) / previousPrice) * 100;
-          if (Math.abs(cyclePct) > 2) {
-            significantMoves.push({
-              symbol: stock.symbol,
-              name: stock.name,
-              prevPrice: previousPrice,
-              nextPrice: stock.price,
-              pct: cyclePct,
-            });
-          }
+      try {
+        const response = await fetch('/api/market', { cache: 'no-store' });
+        const payload = await response.json();
+        if (!response.ok) {
+          throw new Error(payload?.error || `HTTP ${response.status}`);
         }
 
-        if (significantMoves.length > 0) {
-          significantMoves.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
-          if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-            for (const move of significantMoves) {
-              const sign = move.pct >= 0 ? '+' : '';
-              try {
-                new Notification(`${move.symbol} moved ${sign}${move.pct.toFixed(2)}%`, {
-                  body: `${move.name}: $${move.prevPrice.toFixed(2)} → $${move.nextPrice.toFixed(2)} in last refresh cycle`,
-                  tag: `starred-move-${move.symbol}`,
-                });
-              } catch {
-                // Ignore browser notification errors in restricted iframes
-              }
+        const snapshot = payload as MarketSnapshot;
+        const prev = spxPriceRef.current;
+        const next = snapshot.spx.price;
+        spxPriceRef.current = next;
+
+        const prevStockPrices = prevStockPricesRef.current;
+        const nextStockPrices = new Map<string, number>();
+        for (const stock of snapshot.stocks) {
+          nextStockPrices.set(stock.symbol, stock.price);
+        }
+        prevStockPricesRef.current = nextStockPrices;
+
+        setMarketData(snapshot);
+        setMarketError(null);
+
+        if (prevStockPrices && pushAlertsEnabledRef.current) {
+          const starred = new Set(starredSymbolsRef.current);
+          const significantMoves: Array<{
+            symbol: string;
+            name: string;
+            prevPrice: number;
+            nextPrice: number;
+            pct: number;
+          }> = [];
+
+          for (const stock of snapshot.stocks) {
+            if (!starred.has(stock.symbol)) continue;
+            const previousPrice = prevStockPrices.get(stock.symbol);
+            if (previousPrice === undefined || previousPrice <= 0) continue;
+            const cyclePct = ((stock.price - previousPrice) / previousPrice) * 100;
+            if (Math.abs(cyclePct) > 2) {
+              significantMoves.push({
+                symbol: stock.symbol,
+                name: stock.name,
+                prevPrice: previousPrice,
+                nextPrice: stock.price,
+                pct: cyclePct,
+              });
             }
           }
 
-          const topMove = significantMoves[0];
-          const topSign = topMove.pct >= 0 ? '+' : '';
-          const extraSuffix =
-            significantMoves.length > 1
-              ? ` (+${significantMoves.length - 1} more starred)`
-              : '';
-          const moveDirection: SpxAlertDirection =
-            topMove.pct >= 0 ? 'above' : 'below';
+          if (significantMoves.length > 0) {
+            significantMoves.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
+            if (
+              typeof window !== 'undefined' &&
+              'Notification' in window &&
+              Notification.permission === 'granted'
+            ) {
+              for (const move of significantMoves) {
+                const sign = move.pct >= 0 ? '+' : '';
+                try {
+                  new Notification(
+                    `${move.symbol} moved ${sign}${move.pct.toFixed(2)}%`,
+                    {
+                      body: `${move.name}: $${move.prevPrice.toFixed(2)} → $${move.nextPrice.toFixed(2)} in last refresh cycle`,
+                      tag: `starred-move-${move.symbol}`,
+                    }
+                  );
+                } catch {
+                  // Ignore notification permission blocks in restricted frames
+                }
+              }
+            }
 
-          if (soundAlertsEnabledRef.current) {
-            void playPriceAlertChime(moveDirection);
+            const topMove = significantMoves[0];
+            const topSign = topMove.pct >= 0 ? '+' : '';
+            const extraSuffix =
+              significantMoves.length > 1
+                ? ` (+${significantMoves.length - 1} more starred)`
+                : '';
+            const moveDirection: SpxAlertDirection =
+              topMove.pct >= 0 ? 'above' : 'below';
+
+            if (soundAlertsEnabledRef.current) {
+              void playPriceAlertChime(moveDirection);
+            }
+
+            setAlertToast({
+              id: Date.now(),
+              direction: moveDirection,
+              message: `${topMove.symbol} moved ${topSign}${topMove.pct.toFixed(2)}%${extraSuffix}`,
+              detail: `${topMove.name}: $${topMove.prevPrice.toFixed(2)} → $${topMove.nextPrice.toFixed(2)}`,
+            });
+
+            appendNotificationHistory(
+              significantMoves.map((move) => {
+                const sign = move.pct >= 0 ? '+' : '';
+                return {
+                  title: `${move.symbol} moved ${sign}${move.pct.toFixed(2)}%`,
+                  detail: `${move.name}: $${move.prevPrice.toFixed(2)} → $${move.nextPrice.toFixed(2)}`,
+                  direction: move.pct >= 0 ? 'above' : 'below',
+                  source: 'STARRED_MOVE' as const,
+                };
+              })
+            );
           }
-
-          setAlertToast({
-            id: Date.now(),
-            direction: moveDirection,
-            message: `${topMove.symbol} moved ${topSign}${topMove.pct.toFixed(2)}%${extraSuffix}`,
-            detail: `${topMove.name}: $${topMove.prevPrice.toFixed(2)} → $${topMove.nextPrice.toFixed(2)}`,
-          });
-
-          appendNotificationHistory(
-            significantMoves.map((move) => {
-              const sign = move.pct >= 0 ? '+' : '';
-              return {
-                title: `${move.symbol} moved ${sign}${move.pct.toFixed(2)}%`,
-                detail: `${move.name}: $${move.prevPrice.toFixed(2)} → $${move.nextPrice.toFixed(2)}`,
-                direction: move.pct >= 0 ? 'above' : 'below',
-                source: 'STARRED_MOVE' as const,
-              };
-            })
-          );
         }
-      }
 
-      const activeAlert = spxAlertRef.current;
-      if (prev !== null && activeAlert && !activeAlert.triggered) {
-        const crossedAbove =
-          activeAlert.direction === 'above' &&
-          prev < activeAlert.threshold &&
-          next >= activeAlert.threshold;
-        const crossedBelow =
-          activeAlert.direction === 'below' &&
-          prev > activeAlert.threshold &&
-          next <= activeAlert.threshold;
+        const activeAlert = spxAlertRef.current;
+        if (prev !== null && activeAlert && !activeAlert.triggered) {
+          const crossedAbove =
+            activeAlert.direction === 'above' &&
+            prev < activeAlert.threshold &&
+            next >= activeAlert.threshold;
+          const crossedBelow =
+            activeAlert.direction === 'below' &&
+            prev > activeAlert.threshold &&
+            next <= activeAlert.threshold;
 
-        if (crossedAbove || crossedBelow) {
-          const updatedAlert: SpxPriceAlert = {
-            ...activeAlert,
-            triggered: true,
-            triggeredAtPrice: next,
-          };
-          spxAlertRef.current = updatedAlert;
-          setSpxAlert(updatedAlert);
-          if (soundAlertsEnabledRef.current) {
-            void playPriceAlertChime(activeAlert.direction);
-          }
-          const alertTitle = `SPX crossed ${activeAlert.direction} ${activeAlert.threshold.toLocaleString(
-            'en-US',
-            { minimumFractionDigits: 2, maximumFractionDigits: 2 }
-          )}`;
-          const alertDetail = `Live index reached ${next.toLocaleString('en-US', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          })}`;
+          if (crossedAbove || crossedBelow) {
+            const updatedAlert: SpxPriceAlert = {
+              ...activeAlert,
+              triggered: true,
+              triggeredAtPrice: next,
+            };
+            spxAlertRef.current = updatedAlert;
+            setSpxAlert(updatedAlert);
+            if (soundAlertsEnabledRef.current) {
+              void playPriceAlertChime(activeAlert.direction);
+            }
+            const alertTitle = `SPX crossed ${activeAlert.direction} ${activeAlert.threshold.toLocaleString(
+              'en-US',
+              { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+            )}`;
+            const alertDetail = `Live index reached ${next.toLocaleString('en-US', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}`;
 
-          setAlertToast({
-            id: Date.now(),
-            direction: activeAlert.direction,
-            message: alertTitle,
-            detail: alertDetail,
-          });
-
-          appendNotificationHistory([
-            {
-              title: alertTitle,
-              detail: alertDetail,
+            setAlertToast({
+              id: Date.now(),
               direction: activeAlert.direction,
-              source: 'SPX_ALERT',
-            },
-          ]);
+              message: alertTitle,
+              detail: alertDetail,
+            });
+
+            appendNotificationHistory([
+              {
+                title: alertTitle,
+                detail: alertDetail,
+                direction: activeAlert.direction,
+                source: 'SPX_ALERT',
+              },
+            ]);
+          }
         }
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Unable to reach market feed.';
+        setMarketError(message);
+      } finally {
+        setMarketLoading(false);
+        setMarketRefreshing(false);
       }
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Unable to reach market feed.';
-      setMarketError(message);
-    } finally {
-      setMarketLoading(false);
-      setMarketRefreshing(false);
-    }
-  }, [appendNotificationHistory]);
+    },
+    [appendNotificationHistory]
+  );
 
   useEffect(() => {
     void loadMarketData(true);
@@ -575,20 +736,26 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-[#121820]">
-      <header className="sticky top-0 z-30 border-b border-[#E2E6EA] bg-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
+    <div className="min-h-screen bg-[#0A0E14] text-[#F1F5F9]">
+      <header className="sticky top-0 z-30 border-b border-[#1E293B] bg-[#0A0E14]/95 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <button
             type="button"
             onClick={() => navigateTab('home')}
-            className="font-display text-lg font-bold tracking-tight text-[#0B6B4A] whitespace-nowrap shrink-0"
+            className="flex items-center gap-2 font-display text-lg font-bold tracking-tight text-[#F1F5F9] whitespace-nowrap shrink-0"
           >
-            BrokerHub
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#10B981] font-mono-num text-xs font-extrabold text-[#06130E]">
+              BH
+            </span>
+            <span>BrokerHub</span>
+            <span className="rounded border border-[#10B981]/35 bg-[#10B981]/10 px-1.5 py-0.5 font-mono-num text-[10px] font-semibold text-[#34D399]">
+              2.0
+            </span>
           </button>
 
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-6"
+            className="hidden md:flex items-center gap-5"
           >
             {NAV_ITEMS.map((item) => {
               const isActive =
@@ -598,10 +765,10 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => navigateTab(item.id)}
-                  className={`py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 border-b-2 ${
+                  className={`py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 border-b-2 ${
                     isActive
-                      ? 'border-[#0B6B4A] text-[#0B6B4A] font-semibold'
-                      : 'border-transparent text-[#5A6573] hover:text-[#121820]'
+                      ? 'border-[#10B981] text-[#34D399] font-semibold'
+                      : 'border-transparent text-[#94A3B8] hover:text-[#F1F5F9]'
                   }`}
                 >
                   {item.label}
@@ -614,7 +781,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => openCompare()}
-              className="rounded-lg bg-[#0B6B4A] px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#09593D] whitespace-nowrap shrink-0"
+              className="rounded-lg bg-[#10B981] px-4 py-2 text-xs sm:text-sm font-semibold text-[#06130E] transition-colors hover:bg-[#34D399] whitespace-nowrap shrink-0"
             >
               Compare Brokers
             </button>
@@ -622,15 +789,17 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 py-6 sm:py-8 pb-24 md:pb-12">
+      <main className="mx-auto max-w-7xl px-4 sm:px-6 py-6 sm:py-8 pb-24 md:pb-12">
         {route.type === 'tab' && route.tab === 'home' && (
           <HomeScreen
             searchQuery={searchQuery}
             brokers={BROKERS}
+            marketData={marketData}
             onSearchChange={setSearchQuery}
             onBrokerClick={openDetail}
             onCompareClick={() => openCompare()}
             onViewAllBrokers={() => navigateTab('brokers')}
+            onNavigateTab={navigateTab}
           />
         )}
 
@@ -644,10 +813,25 @@ export default function App() {
           />
         )}
 
+        {route.type === 'tab' && route.tab === 'portfolio' && (
+          <PortfolioScreen
+            portfolios={portfolios}
+            activePortfolioId={activePortfolioId}
+            stocks={marketData?.stocks ?? []}
+            onSelectPortfolio={setActivePortfolioId}
+            onCreatePortfolio={handleCreatePortfolio}
+            onDeletePortfolio={handleDeletePortfolio}
+            onAddTransaction={handleAddPortfolioTransaction}
+            onImportTransactions={handleImportPortfolioTransactions}
+            onDeleteTransaction={handleDeletePortfolioTransaction}
+          />
+        )}
+
         {route.type === 'tab' && route.tab === 'calculator' && (
           <CalculatorScreen
             state={calculator}
             results={calculatorResults}
+            stocks={marketData?.stocks ?? []}
             onTradesPerMonthChange={(tradesPerMonth) =>
               setCalculator((prev) => ({ ...prev, tradesPerMonth }))
             }
@@ -741,9 +925,9 @@ export default function App() {
 
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 left-0 right-0 z-30 border-t border-[#E2E6EA] bg-white md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 border-t border-[#1E293B] bg-[#0A0E14]/95 backdrop-blur-md md:hidden"
       >
-        <div className="grid grid-cols-6 h-16">
+        <div className="grid grid-cols-7 h-16">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive =
@@ -753,42 +937,43 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => navigateTab(item.id)}
-                className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
-                  isActive ? 'text-[#0B6B4A] font-semibold' : 'text-[#5A6573]'
+                className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors ${
+                  isActive ? 'text-[#34D399] font-semibold' : 'text-[#94A3B8]'
                 }`}
               >
-                <Icon className="h-5 w-5" aria-hidden="true" />
+                <Icon className="h-4 w-4" aria-hidden="true" />
                 <span className="whitespace-nowrap">{item.label}</span>
               </button>
             );
           })}
         </div>
       </nav>
+
       {alertToast && (
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-20 left-4 right-4 sm:left-auto sm:right-6 md:bottom-6 z-50 sm:w-96 rounded-xl border bg-white p-4 shadow-lg ${
+          className={`fixed bottom-20 left-4 right-4 sm:left-auto sm:right-6 md:bottom-6 z-50 sm:w-96 rounded-xl border bg-[#11161F] p-4 shadow-2xl ${
             alertToast.direction === 'below'
-              ? 'border-[#C62828]/35'
-              : 'border-[#0B6B4A]/35'
+              ? 'border-[#F43F5E]/40'
+              : 'border-[#10B981]/40'
           }`}
         >
           <div className="flex items-start gap-3">
             <div
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
                 alertToast.direction === 'below'
-                  ? 'bg-[#FEF2F2] text-[#C62828]'
-                  : 'bg-[#E6F3EE] text-[#0B6B4A]'
+                  ? 'bg-[#F43F5E]/15 text-[#FB7185]'
+                  : 'bg-[#10B981]/15 text-[#34D399]'
               }`}
             >
               <BellRing className="h-4 w-4" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="font-display text-sm font-bold text-[#121820]">
+              <p className="font-display text-sm font-bold text-[#F1F5F9]">
                 {alertToast.message}
               </p>
-              <p className="mt-0.5 font-mono-num text-xs text-[#5A6573]">
+              <p className="mt-0.5 font-mono-num text-xs text-[#94A3B8]">
                 {alertToast.detail}
               </p>
               {!(route.type === 'tab' && route.tab === 'live') && (
@@ -798,7 +983,7 @@ export default function App() {
                     navigateTab('live');
                     setAlertToast(null);
                   }}
-                  className="mt-2 text-xs font-semibold text-[#0B6B4A] hover:underline"
+                  className="mt-2 text-xs font-semibold text-[#34D399] hover:underline"
                 >
                   View Live Market
                 </button>
@@ -808,7 +993,7 @@ export default function App() {
               type="button"
               onClick={() => setAlertToast(null)}
               aria-label="Dismiss notification"
-              className="rounded p-1 text-[#5A6573] hover:bg-[#F7F8FA] hover:text-[#121820]"
+              className="rounded p-1 text-[#94A3B8] hover:bg-[#161D28] hover:text-[#F1F5F9]"
             >
               <X className="h-4 w-4" />
             </button>

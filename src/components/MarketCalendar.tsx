@@ -125,25 +125,26 @@ export function MarketCalendar({ stocks }: MarketCalendarProps) {
   return (
     <section
       aria-label="Market Calendar"
-      className="rounded-xl border border-[#E2E6EA] bg-white p-5 sm:p-6"
+      className="rounded-xl border border-[#1E293B] bg-[#11161F] p-5 sm:p-6"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3.5 border-b border-[#E2E6EA]">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3.5 border-b border-[#1E293B]">
         <div className="flex items-center gap-2">
-          <CalendarDays className="h-4 w-4 text-[#0B6B4A]" aria-hidden="true" />
-          <h2 className="font-display text-lg font-semibold text-[#121820]">
-            Market Calendar
+          <CalendarDays className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
+          <h2 className="font-display text-lg font-semibold text-[#F1F5F9]">
+            Earnings &amp; Catalyst Calendar
           </h2>
         </div>
-        <p className="text-xs text-[#5A6573]">
-          Upcoming earnings dates for the 5 most volatile tracked stocks
+        <p className="text-xs text-[#94A3B8]">
+          Indicative reporting windows for the 5 highest-volatility tracked names
         </p>
       </div>
 
-      <ul className="divide-y divide-[#E2E6EA]">
+      <ul className="divide-y divide-[#1E293B]">
         {topVolatile.map(({ stock, volatilityPercent, dailyChangePercent }) => {
           const earnings = getUpcomingEarningsInfo(stock.symbol);
           const isUp = dailyChangePercent >= 0;
           const sign = isUp ? '+' : '';
+          const annVol = stock.analytics?.annualizedVolatilityPercent;
 
           return (
             <li
@@ -152,36 +153,42 @@ export function MarketCalendar({ stocks }: MarketCalendarProps) {
             >
               <div className="min-w-0">
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                  <span className="font-display text-sm font-bold text-[#121820]">
+                  <span className="font-display text-sm font-bold text-[#F1F5F9]">
                     {stock.symbol}
                   </span>
-                  <span className="text-xs text-[#5A6573] truncate">
+                  <span className="text-xs text-[#94A3B8] truncate">
                     {stock.name}
                   </span>
                 </div>
-                <p className="mt-0.5 font-mono-num text-xs text-[#5A6573]">
-                  <span>Volatility {volatilityPercent.toFixed(2)}%</span>
-                  <span className="mx-1.5 text-[#CBD2D9]" aria-hidden="true">·</span>
+                <p className="mt-0.5 font-mono-num text-xs text-[#94A3B8]">
+                  <span>Intraday Swing {volatilityPercent.toFixed(2)}%</span>
+                  {typeof annVol === 'number' && (
+                    <>
+                      <span className="mx-1.5 text-[#334155]" aria-hidden="true">·</span>
+                      <span className="text-[#38BDF8]">30D Vol {annVol.toFixed(1)}%</span>
+                    </>
+                  )}
+                  <span className="mx-1.5 text-[#334155]" aria-hidden="true">·</span>
                   <span
                     className={`font-medium ${
-                      isUp ? 'text-[#0B6B4A]' : 'text-[#C62828]'
+                      isUp ? 'text-[#34D399]' : 'text-[#FB7185]'
                     }`}
                   >
-                    Today {sign}
+                    1D {sign}
                     {dailyChangePercent.toFixed(2)}%
                   </span>
                 </p>
               </div>
 
               <div className="sm:text-right shrink-0">
-                <p className="font-mono-num text-sm font-semibold text-[#121820]">
+                <p className="font-mono-num text-sm font-semibold text-[#F1F5F9]">
                   {earnings.dateLabel}
                 </p>
-                <p className="mt-0.5 text-xs text-[#5A6573] font-mono-num">
+                <p className="mt-0.5 text-xs text-[#94A3B8] font-mono-num">
                   <span>{earnings.quarterLabel}</span>
-                  <span className="mx-1.5 text-[#CBD2D9]" aria-hidden="true">·</span>
+                  <span className="mx-1.5 text-[#334155]" aria-hidden="true">·</span>
                   <span>{earnings.session}</span>
-                  <span className="mx-1.5 text-[#CBD2D9]" aria-hidden="true">·</span>
+                  <span className="mx-1.5 text-[#334155]" aria-hidden="true">·</span>
                   <span>
                     {earnings.daysUntil === 0 ? 'Today' : `in ${earnings.daysUntil}d`}
                   </span>

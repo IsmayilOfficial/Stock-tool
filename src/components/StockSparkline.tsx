@@ -41,10 +41,10 @@ export function StockSparkline({
     `${coords[coords.length - 1].x.toFixed(1)},${height - 1}`,
   ].join(' ');
 
-  const strokeColor = isPositive ? '#0B6B4A' : '#C62828';
+  const strokeColor = isPositive ? '#10B981' : '#F43F5E';
   const fillColor = isPositive
-    ? 'rgba(11, 107, 74, 0.12)'
-    : 'rgba(198, 40, 40, 0.12)';
+    ? 'rgba(16, 185, 129, 0.16)'
+    : 'rgba(244, 63, 94, 0.16)';
   const last = coords[coords.length - 1];
 
   return (

@@ -16,12 +16,15 @@ import {
   CurrencyCode,
   CurrencyMeta,
   ForexRatesSnapshot,
+  MarketStock,
 } from '../data/brokers';
 import { DisclaimerBanner } from '../components/DisclaimerBanner';
+import { PositionSizingCalculator } from '../components/PositionSizingCalculator';
 
 interface CalculatorScreenProps {
   state: CalculatorState;
   results: BrokerCostResult[];
+  stocks?: MarketStock[];
   onTradesPerMonthChange: (val: string) => void;
   onTradeSizeChange: (val: string) => void;
   onAssetChange: (asset: AssetType) => void;
@@ -50,6 +53,7 @@ function formatMoney(
 export function CalculatorScreen({
   state,
   results,
+  stocks = [],
   onTradesPerMonthChange,
   onTradeSizeChange,
   onAssetChange,
@@ -158,18 +162,18 @@ export function CalculatorScreen({
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-[#E2E6EA] pb-5">
-        <h1 className="font-display text-2xl font-bold text-[#121820]">
-          Cost Calculator
+      <div className="border-b border-[#1E293B] pb-5">
+        <h1 className="font-display text-2xl font-bold text-[#F1F5F9]">
+          Cost, Risk Sizing &amp; FX Desk
         </h1>
-        <p className="mt-1 text-sm text-[#5A6573]">
-          Estimate illustrative yearly trading costs across six brokers and convert amounts using real-time forex rates.
+        <p className="mt-1 text-sm text-[#94A3B8]">
+          Estimate illustrative yearly broker commissions &amp; overnight financing, plan 2× ATR risk size, and convert across 10 live FX pairs.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-5 rounded-xl border border-[#E2E6EA] bg-white p-5 sm:p-6 space-y-5">
-          <h2 className="font-display text-base font-semibold text-[#121820]">
+        <section className="lg:col-span-5 rounded-xl border border-[#1E293B] bg-[#11161F] p-5 sm:p-6 space-y-5">
+          <h2 className="font-display text-base font-semibold text-[#F1F5F9]">
             Trading Parameters
           </h2>
 
@@ -177,7 +181,7 @@ export function CalculatorScreen({
             <div>
               <label
                 htmlFor="calc-trades"
-                className="block text-xs font-medium text-[#5A6573] mb-1.5"
+                className="block text-xs font-medium text-[#94A3B8] mb-1.5"
               >
                 Trades per month
               </label>
@@ -187,14 +191,14 @@ export function CalculatorScreen({
                 inputMode="numeric"
                 value={state.tradesPerMonth}
                 onChange={(e) => onTradesPerMonthChange(sanitizeDigits(e.target.value))}
-                className="font-mono-num h-11 w-full rounded-lg border border-[#E2E6EA] bg-white px-3.5 text-sm text-[#121820] focus:border-[#0B6B4A] focus:outline-none"
+                className="font-mono-num h-11 w-full rounded-lg border border-[#1E293B] bg-[#0A0E14] px-3.5 text-sm text-[#F1F5F9] focus:border-[#10B981] focus:outline-none"
               />
             </div>
 
             <div>
               <label
                 htmlFor="calc-size"
-                className="block text-xs font-medium text-[#5A6573] mb-1.5"
+                className="block text-xs font-medium text-[#94A3B8] mb-1.5"
               >
                 Average trade size ($ USD)
               </label>
@@ -204,14 +208,14 @@ export function CalculatorScreen({
                 inputMode="numeric"
                 value={state.averageTradeSizeUsd}
                 onChange={(e) => onTradeSizeChange(sanitizeDigits(e.target.value))}
-                className="font-mono-num h-11 w-full rounded-lg border border-[#E2E6EA] bg-white px-3.5 text-sm text-[#121820] focus:border-[#0B6B4A] focus:outline-none"
+                className="font-mono-num h-11 w-full rounded-lg border border-[#1E293B] bg-[#0A0E14] px-3.5 text-sm text-[#F1F5F9] focus:border-[#10B981] focus:outline-none"
               />
             </div>
 
             <div>
               <label
                 htmlFor="calc-holding"
-                className="block text-xs font-medium text-[#5A6573] mb-1.5"
+                className="block text-xs font-medium text-[#94A3B8] mb-1.5"
               >
                 Holding period (days per trade)
               </label>
@@ -221,13 +225,13 @@ export function CalculatorScreen({
                 inputMode="numeric"
                 value={state.holdingDays}
                 onChange={(e) => onHoldingDaysChange(sanitizeDigits(e.target.value))}
-                className="font-mono-num h-11 w-full rounded-lg border border-[#E2E6EA] bg-white px-3.5 text-sm text-[#121820] focus:border-[#0B6B4A] focus:outline-none"
+                className="font-mono-num h-11 w-full rounded-lg border border-[#1E293B] bg-[#0A0E14] px-3.5 text-sm text-[#F1F5F9] focus:border-[#10B981] focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <span className="block text-xs font-medium text-[#5A6573] mb-2">
+            <span className="block text-xs font-medium text-[#94A3B8] mb-2">
               Asset Class
             </span>
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2">
@@ -241,8 +245,8 @@ export function CalculatorScreen({
                     aria-pressed={selected}
                     className={`h-10 rounded-lg border px-3 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                       selected
-                        ? 'border-[#0B6B4A] bg-[#E6F3EE] text-[#0B6B4A] font-semibold'
-                        : 'border-[#E2E6EA] bg-white text-[#121820] hover:bg-[#F7F8FA]'
+                        ? 'border-[#10B981] bg-[#10B981]/15 text-[#34D399] font-semibold'
+                        : 'border-[#1E293B] bg-[#0A0E14] text-[#94A3B8] hover:text-[#F1F5F9]'
                     }`}
                   >
                     {ASSET_LABELS[asset]}
@@ -256,10 +260,10 @@ export function CalculatorScreen({
         <section className="lg:col-span-7 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
-              <h2 className="font-display text-base font-semibold text-[#121820]">
+              <h2 className="font-display text-base font-semibold text-[#F1F5F9]">
                 Estimated Yearly Cost
               </h2>
-              <p className="text-xs text-[#5A6573]">
+              <p className="text-xs text-[#94A3B8]">
                 Sorted lowest to highest
                 {activeDisplayCurrency !== 'USD' && forex
                   ? ` · 1 USD = ${displayRate.toFixed(4)} ${activeDisplayCurrency}`
@@ -270,7 +274,7 @@ export function CalculatorScreen({
             <div className="flex items-center gap-2">
               <label
                 htmlFor="estimate-currency"
-                className="text-xs font-medium text-[#5A6573] whitespace-nowrap"
+                className="text-xs font-medium text-[#94A3B8] whitespace-nowrap"
               >
                 Estimate in
               </label>
@@ -279,7 +283,7 @@ export function CalculatorScreen({
                 value={displayCurrency}
                 onChange={(e) => setDisplayCurrency(e.target.value as CurrencyCode)}
                 disabled={!forex && forexLoading}
-                className="font-mono-num h-9 rounded-lg border border-[#E2E6EA] bg-white px-2.5 text-xs font-semibold text-[#121820] focus:border-[#0B6B4A] focus:outline-none disabled:opacity-60"
+                className="font-mono-num h-9 rounded-lg border border-[#1E293B] bg-[#11161F] px-2.5 text-xs font-semibold text-[#F1F5F9] focus:border-[#10B981] focus:outline-none disabled:opacity-60"
               >
                 {CURRENCY_LIST.map((cur) => (
                   <option key={cur.code} value={cur.code}>
@@ -298,14 +302,21 @@ export function CalculatorScreen({
                   key={item.broker.id}
                   type="button"
                   onClick={() => onBrokerClick(item.broker.id)}
-                  className="group w-full text-left rounded-xl border border-[#E2E6EA] bg-white p-4 transition-colors hover:border-[#0B6B4A]/50 hover:bg-[#F7F8FA]/60 focus-visible:outline-2 focus-visible:outline-[#0B6B4A]"
+                  className="group w-full text-left rounded-xl border border-[#1E293B] bg-[#11161F] p-4 transition-colors hover:border-[#10B981]/50 hover:bg-[#161D28] focus-visible:outline-2 focus-visible:outline-[#10B981]"
                 >
                   <div className="flex items-center justify-between gap-4">
                     <div className="min-w-0">
-                      <h3 className="font-display text-base font-semibold text-[#121820] group-hover:text-[#0B6B4A] transition-colors">
-                        {item.broker.name}
-                      </h3>
-                      <p className="mt-0.5 text-xs text-[#5A6573]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-display text-base font-semibold text-[#F1F5F9] group-hover:text-[#34D399] transition-colors">
+                          {item.broker.name}
+                        </h3>
+                        {item.hasUnverifiedFinancing && (
+                          <span className="rounded border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#FBBF24]">
+                            Financing Unverified (Benchmark Used)
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-xs text-[#94A3B8]">
                         {item.supportsAsset
                           ? `Supports ${ASSET_LABELS[state.selectedAsset]} · Score ${item.broker.score}/100`
                           : `${ASSET_LABELS[state.selectedAsset]} not directly listed (illustrative estimate)`}
@@ -314,11 +325,11 @@ export function CalculatorScreen({
 
                     <div className="flex items-center gap-3 shrink-0">
                       <div className="text-right">
-                        <span className="block font-mono-num text-base font-bold text-[#0B6B4A]">
+                        <span className="block font-mono-num text-base font-bold text-[#34D399]">
                           {formatMoney(convertedYearly, activeDisplayCurrency, 0)}/yr
                         </span>
                         {activeDisplayCurrency !== 'USD' && (
-                          <span className="block font-mono-num text-[11px] text-[#5A6573]">
+                          <span className="block font-mono-num text-[11px] text-[#94A3B8]">
                             ≈ $
                             {item.yearlyCostUsd.toLocaleString('en-US', {
                               maximumFractionDigits: 0,
@@ -328,7 +339,7 @@ export function CalculatorScreen({
                         )}
                       </div>
                       <ChevronRight
-                        className="h-4 w-4 text-[#5A6573] group-hover:text-[#0B6B4A]"
+                        className="h-4 w-4 text-[#64748B] group-hover:text-[#34D399]"
                         aria-hidden="true"
                       />
                     </div>
@@ -340,21 +351,33 @@ export function CalculatorScreen({
         </section>
       </div>
 
+      <PositionSizingCalculator
+        displayCurrency={activeDisplayCurrency}
+        displayRate={displayRate}
+        formatMoney={formatMoney}
+        stocks={stocks}
+        onApplyPositionSizeUsd={(positionUsd) =>
+          onTradeSizeChange(String(positionUsd))
+        }
+      />
+
       <section
         aria-label="Currency Converter"
-        className="rounded-xl border border-[#E2E6EA] bg-white p-5 sm:p-6 space-y-5"
+        className="rounded-xl border border-[#1E293B] bg-[#11161F] p-5 sm:p-6 space-y-5"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[#E2E6EA]">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[#1E293B]">
           <div>
             <div className="flex items-center gap-2">
-              <Coins className="h-4 w-4 text-[#0B6B4A]" aria-hidden="true" />
-              <h2 className="font-display text-lg font-semibold text-[#121820]">
-                Currency Converter
+              <Coins className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
+              <h2 className="font-display text-lg font-semibold text-[#F1F5F9]">
+                Live FX Currency Converter
               </h2>
             </div>
-            <p className="mt-0.5 text-xs text-[#5A6573] font-mono-num">
+            <p className="mt-0.5 text-xs text-[#94A3B8] font-mono-num">
               {forex
-                ? `Live FX via ${forex.source} · Updated ${updatedTimeLabel}`
+                ? `Live FX via ${forex.source} · Updated ${updatedTimeLabel}${
+                    forex.isStale ? ' (Stale Cache)' : ''
+                  }`
                 : forexLoading
                 ? 'Loading live forex rates...'
                 : 'Live forex rates unavailable'}
@@ -365,7 +388,7 @@ export function CalculatorScreen({
             type="button"
             onClick={() => void loadForexRates(true)}
             disabled={forexLoading || forexRefreshing}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#E2E6EA] bg-white px-3 text-xs font-semibold text-[#121820] hover:bg-[#F7F8FA] disabled:opacity-60 self-start sm:self-auto whitespace-nowrap"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#1E293B] bg-[#161D28] px-3 text-xs font-semibold text-[#F1F5F9] hover:border-[#2B384B] disabled:opacity-60 self-start sm:self-auto whitespace-nowrap"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${forexRefreshing ? 'animate-spin' : ''}`}
@@ -378,7 +401,7 @@ export function CalculatorScreen({
         {forexError && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-3 rounded-lg border border-[#C62828]/30 bg-[#FEF2F2] px-4 py-2.5 text-xs text-[#C62828]"
+            className="flex items-center justify-between gap-3 rounded-lg border border-[#F43F5E]/40 bg-[#F43F5E]/10 px-4 py-2.5 text-xs text-[#FB7185]"
           >
             <span className="inline-flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -398,7 +421,7 @@ export function CalculatorScreen({
           <div className="lg:col-span-4 space-y-2">
             <label
               htmlFor="fx-amount"
-              className="block text-xs font-medium text-[#5A6573]"
+              className="block text-xs font-medium text-[#94A3B8]"
             >
               Amount
             </label>
@@ -409,7 +432,7 @@ export function CalculatorScreen({
               value={converterAmount}
               onChange={(e) => setConverterAmount(sanitizeDecimal(e.target.value))}
               placeholder="1000"
-              className="font-mono-num h-11 w-full rounded-lg border border-[#E2E6EA] bg-white px-3.5 text-sm text-[#121820] focus:border-[#0B6B4A] focus:outline-none"
+              className="font-mono-num h-11 w-full rounded-lg border border-[#1E293B] bg-[#0A0E14] px-3.5 text-sm text-[#F1F5F9] focus:border-[#10B981] focus:outline-none"
             />
           </div>
 
@@ -417,7 +440,7 @@ export function CalculatorScreen({
             <div className="flex-1">
               <label
                 htmlFor="fx-from"
-                className="block text-xs font-medium text-[#5A6573] mb-2"
+                className="block text-xs font-medium text-[#94A3B8] mb-2"
               >
                 From
               </label>
@@ -425,7 +448,7 @@ export function CalculatorScreen({
                 id="fx-from"
                 value={fromCurrency}
                 onChange={(e) => setFromCurrency(e.target.value as CurrencyCode)}
-                className="font-mono-num h-11 w-full rounded-lg border border-[#E2E6EA] bg-white px-3 text-sm font-medium text-[#121820] focus:border-[#0B6B4A] focus:outline-none"
+                className="font-mono-num h-11 w-full rounded-lg border border-[#1E293B] bg-[#0A0E14] px-3 text-sm font-medium text-[#F1F5F9] focus:border-[#10B981] focus:outline-none"
               >
                 {CURRENCY_LIST.map((cur) => (
                   <option key={cur.code} value={cur.code}>
@@ -439,7 +462,7 @@ export function CalculatorScreen({
               type="button"
               onClick={handleSwapCurrencies}
               aria-label="Swap currencies"
-              className="inline-flex h-11 w-full sm:w-11 shrink-0 items-center justify-center rounded-lg border border-[#E2E6EA] bg-[#F7F8FA] text-[#121820] hover:bg-[#E6F3EE] hover:text-[#0B6B4A] hover:border-[#0B6B4A]/40 transition-colors"
+              className="inline-flex h-11 w-full sm:w-11 shrink-0 items-center justify-center rounded-lg border border-[#1E293B] bg-[#161D28] text-[#94A3B8] hover:border-[#10B981]/40 hover:text-[#34D399] transition-colors"
             >
               <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -447,7 +470,7 @@ export function CalculatorScreen({
             <div className="flex-1">
               <label
                 htmlFor="fx-to"
-                className="block text-xs font-medium text-[#5A6573] mb-2"
+                className="block text-xs font-medium text-[#94A3B8] mb-2"
               >
                 To
               </label>
@@ -455,7 +478,7 @@ export function CalculatorScreen({
                 id="fx-to"
                 value={toCurrency}
                 onChange={(e) => setToCurrency(e.target.value as CurrencyCode)}
-                className="font-mono-num h-11 w-full rounded-lg border border-[#E2E6EA] bg-white px-3 text-sm font-medium text-[#121820] focus:border-[#0B6B4A] focus:outline-none"
+                className="font-mono-num h-11 w-full rounded-lg border border-[#1E293B] bg-[#0A0E14] px-3 text-sm font-medium text-[#F1F5F9] focus:border-[#10B981] focus:outline-none"
               >
                 {CURRENCY_LIST.map((cur) => (
                   <option key={cur.code} value={cur.code}>
@@ -468,14 +491,14 @@ export function CalculatorScreen({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-[#5A6573]">Quick fill:</span>
+          <span className="text-xs text-[#94A3B8]">Quick fill:</span>
           <button
             type="button"
             onClick={() => {
               setFromCurrency('USD');
               setConverterAmount(String(tradeSizeUsd));
             }}
-            className="inline-flex h-8 items-center rounded-lg border border-[#E2E6EA] bg-[#F7F8FA] px-2.5 font-mono-num text-xs font-medium text-[#121820] hover:bg-[#E6F3EE] hover:text-[#0B6B4A]"
+            className="inline-flex h-8 items-center rounded-lg border border-[#1E293B] bg-[#161D28] px-2.5 font-mono-num text-xs font-medium text-[#F1F5F9] hover:border-[#10B981]/50 hover:text-[#34D399]"
           >
             Trade Size (${tradeSizeUsd.toLocaleString('en-US')})
           </button>
@@ -485,32 +508,32 @@ export function CalculatorScreen({
               setFromCurrency('USD');
               setConverterAmount(lowestCostUsd.toFixed(2));
             }}
-            className="inline-flex h-8 items-center rounded-lg border border-[#E2E6EA] bg-[#F7F8FA] px-2.5 font-mono-num text-xs font-medium text-[#121820] hover:bg-[#E6F3EE] hover:text-[#0B6B4A]"
+            className="inline-flex h-8 items-center rounded-lg border border-[#1E293B] bg-[#161D28] px-2.5 font-mono-num text-xs font-medium text-[#F1F5F9] hover:border-[#10B981]/50 hover:text-[#34D399]"
           >
             Lowest Yearly Cost (${lowestCostUsd.toFixed(0)})
           </button>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-2 border-t border-[#E2E6EA]">
-          <div className="lg:col-span-5 rounded-lg border border-[#E2E6EA] bg-[#F7F8FA] p-4">
-            <p className="text-xs font-medium text-[#5A6573]">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-2 border-t border-[#1E293B]">
+          <div className="lg:col-span-5 rounded-lg border border-[#1E293B] bg-[#161D28] p-4">
+            <p className="text-xs font-medium text-[#94A3B8]">
               Converted Estimate
             </p>
             {forex ? (
               <>
-                <p className="mt-1 font-mono-num text-2xl font-bold text-[#0B6B4A]">
+                <p className="mt-1 font-mono-num text-2xl font-bold text-[#34D399]">
                   {formatMoney(convertedValue, toCurrency)}
                 </p>
-                <p className="mt-1.5 font-mono-num text-xs text-[#5A6573]">
+                <p className="mt-1.5 font-mono-num text-xs text-[#94A3B8]">
                   {formatMoney(numericAmount, fromCurrency)} ={' '}
                   {formatMoney(convertedValue, toCurrency)}
                 </p>
-                <p className="mt-1 font-mono-num text-xs text-[#5A6573]">
+                <p className="mt-1 font-mono-num text-xs text-[#64748B]">
                   1 {fromCurrency} = {crossRate.toFixed(4)} {toCurrency}
                 </p>
               </>
             ) : (
-              <p className="mt-2 font-mono-num text-sm text-[#5A6573]">
+              <p className="mt-2 font-mono-num text-sm text-[#94A3B8]">
                 {forexLoading ? 'Fetching exchange rates...' : 'Rate data unavailable'}
               </p>
             )}
@@ -529,17 +552,17 @@ export function CalculatorScreen({
                   onClick={() => setToCurrency(code)}
                   className={`rounded-lg border p-3 text-left transition-colors ${
                     toCurrency === code
-                      ? 'border-[#0B6B4A] bg-[#E6F3EE]/60'
-                      : 'border-[#E2E6EA] bg-white hover:bg-[#F7F8FA]'
+                      ? 'border-[#10B981] bg-[#10B981]/10'
+                      : 'border-[#1E293B] bg-[#161D28] hover:border-[#2B384B]'
                   }`}
                 >
-                  <span className="font-display text-xs font-bold text-[#121820]">
+                  <span className="font-display text-xs font-bold text-[#F1F5F9]">
                     {code}
                   </span>
-                  <p className="mt-1 font-mono-num text-sm font-semibold text-[#0B6B4A] truncate">
+                  <p className="mt-1 font-mono-num text-sm font-semibold text-[#34D399] truncate">
                     {forex ? formatMoney(val, code) : '—'}
                   </p>
-                  <p className="mt-0.5 truncate text-[11px] text-[#5A6573]">
+                  <p className="mt-0.5 truncate text-[11px] text-[#94A3B8]">
                     {meta.name}
                   </p>
                 </button>

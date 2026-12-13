@@ -82,7 +82,6 @@ export function MarketNews({ stocks, spxChangePercent }: MarketNewsProps) {
     const controller = new AbortController();
     void loadHeadlines(false, controller.signal);
     return () => controller.abort();
-    // Refresh initial contextual headlines when first mounted; subsequent updates via Refresh button
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -94,18 +93,18 @@ export function MarketNews({ stocks, spxChangePercent }: MarketNewsProps) {
   return (
     <section
       aria-label="Market News"
-      className="rounded-xl border border-[#E2E6EA] bg-white p-5 sm:p-6"
+      className="rounded-xl border border-[#1E293B] bg-[#11161F] p-5 sm:p-6"
     >
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-4 border-b border-[#E2E6EA]">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-4 border-b border-[#1E293B]">
         <div>
           <div className="flex items-center gap-2">
-            <Newspaper className="h-4 w-4 text-[#0B6B4A]" aria-hidden="true" />
-            <h2 className="font-display text-lg font-semibold text-[#121820]">
-              Market News
+            <Newspaper className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
+            <h2 className="font-display text-lg font-semibold text-[#F1F5F9]">
+              Market Wire Briefings
             </h2>
           </div>
-          <p className="mt-0.5 text-xs text-[#5A6573]">
-            Simulated wire headlines contextualized to current index and sector moves
+          <p className="mt-0.5 text-xs text-[#94A3B8]">
+            Contextualized market briefings synthesized from current index and sector moves
           </p>
         </div>
 
@@ -113,7 +112,7 @@ export function MarketNews({ stocks, spxChangePercent }: MarketNewsProps) {
           <div
             role="group"
             aria-label="Filter market news by category"
-            className="inline-flex flex-wrap rounded-lg border border-[#E2E6EA] bg-[#F7F8FA] p-0.5"
+            className="inline-flex flex-wrap rounded-lg border border-[#1E293B] bg-[#0A0E14] p-0.5"
           >
             {CATEGORIES.map((category) => {
               const active = selectedCategory === category;
@@ -125,8 +124,8 @@ export function MarketNews({ stocks, spxChangePercent }: MarketNewsProps) {
                   aria-pressed={active}
                   className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                     active
-                      ? 'bg-white text-[#0B6B4A] shadow-xs'
-                      : 'text-[#5A6573] hover:text-[#121820]'
+                      ? 'bg-[#161D28] text-[#34D399]'
+                      : 'text-[#94A3B8] hover:text-[#F1F5F9]'
                   }`}
                 >
                   {category}
@@ -139,7 +138,7 @@ export function MarketNews({ stocks, spxChangePercent }: MarketNewsProps) {
             type="button"
             onClick={() => void loadHeadlines(true)}
             disabled={loading || refreshing}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#E2E6EA] bg-white px-3 text-xs font-semibold text-[#121820] hover:bg-[#F7F8FA] disabled:opacity-60 whitespace-nowrap"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#1E293B] bg-[#161D28] px-3 text-xs font-semibold text-[#F1F5F9] hover:border-[#2B384B] disabled:opacity-60 whitespace-nowrap"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
@@ -151,42 +150,42 @@ export function MarketNews({ stocks, spxChangePercent }: MarketNewsProps) {
       </div>
 
       {loading ? (
-        <div className="divide-y divide-[#E2E6EA]" aria-busy="true" aria-label="Loading headlines">
+        <div className="divide-y divide-[#1E293B]" aria-busy="true" aria-label="Loading headlines">
           {Array.from({ length: 4 }).map((_, index) => (
             <div key={index} className="py-4 space-y-2 animate-pulse">
-              <div className="h-3.5 w-48 rounded bg-[#F0F2F5]" />
-              <div className="h-4 w-5/6 rounded bg-[#E2E6EA]" />
-              <div className="h-3.5 w-3/4 rounded bg-[#F0F2F5]" />
+              <div className="h-3.5 w-48 rounded bg-[#161D28]" />
+              <div className="h-4 w-5/6 rounded bg-[#1E293B]" />
+              <div className="h-3.5 w-3/4 rounded bg-[#161D28]" />
             </div>
           ))}
         </div>
       ) : error ? (
         <div className="py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-start gap-2.5 text-sm text-[#C62828]">
+          <div className="flex items-start gap-2.5 text-sm text-[#FB7185]">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={() => void loadHeadlines(true)}
-            className="inline-flex h-9 items-center justify-center rounded-lg bg-[#0B6B4A] px-3.5 text-xs font-semibold text-white hover:bg-[#09593D] self-start sm:self-auto"
+            className="inline-flex h-9 items-center justify-center rounded-lg bg-[#10B981] px-3.5 text-xs font-semibold text-[#06130E] hover:bg-[#34D399] self-start sm:self-auto"
           >
             Retry
           </button>
         </div>
       ) : filteredItems.length === 0 ? (
-        <div className="py-8 text-center text-sm text-[#5A6573]">
-          No headlines in the {selectedCategory} category right now.
+        <div className="py-8 text-center text-sm text-[#94A3B8]">
+          No briefings in the {selectedCategory} category right now.
         </div>
       ) : (
-        <ul className="divide-y divide-[#E2E6EA]">
+        <ul className="divide-y divide-[#1E293B]">
           {filteredItems.map((item) => {
             const impactColor =
               item.impact === 'bullish'
-                ? 'text-[#0B6B4A]'
+                ? 'text-[#34D399]'
                 : item.impact === 'bearish'
-                ? 'text-[#C62828]'
-                : 'text-[#5A6573]';
+                ? 'text-[#FB7185]'
+                : 'text-[#94A3B8]';
 
             const impactLabel =
               item.impact === 'bullish'
@@ -198,11 +197,11 @@ export function MarketNews({ stocks, spxChangePercent }: MarketNewsProps) {
             return (
               <li key={item.id} className="py-4 first:pt-4 last:pb-1">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[#5A6573]">
-                    <span className="font-semibold text-[#121820]">{item.source}</span>
-                    <span className="text-[#CBD2D9]" aria-hidden="true">·</span>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[#94A3B8]">
+                    <span className="font-semibold text-[#F1F5F9]">{item.source}</span>
+                    <span className="text-[#334155]" aria-hidden="true">·</span>
                     <span className="font-medium">{item.category}</span>
-                    <span className="text-[#CBD2D9]" aria-hidden="true">·</span>
+                    <span className="text-[#334155]" aria-hidden="true">·</span>
                     <span className="font-mono-num">
                       {formatRelativeTime(item.publishedAt)}
                     </span>
@@ -222,11 +221,11 @@ export function MarketNews({ stocks, spxChangePercent }: MarketNewsProps) {
                   </span>
                 </div>
 
-                <h3 className="mt-1.5 font-display text-sm sm:text-base font-semibold text-[#121820] leading-snug">
+                <h3 className="mt-1.5 font-display text-sm sm:text-base font-semibold text-[#F1F5F9] leading-snug">
                   {item.headline}
                 </h3>
 
-                <p className="mt-1 text-xs sm:text-sm text-[#5A6573] leading-relaxed">
+                <p className="mt-1 text-xs sm:text-sm text-[#94A3B8] leading-relaxed">
                   {item.summary}
                 </p>
 
@@ -245,13 +244,13 @@ export function MarketNews({ stocks, spxChangePercent }: MarketNewsProps) {
                       return (
                         <span
                           key={`${item.id}-${sym}`}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E6EA] bg-[#F7F8FA] px-2 py-0.5 font-mono-num text-[11px]"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-[#1E293B] bg-[#0A0E14] px-2 py-0.5 font-mono-num text-[11px]"
                         >
-                          <span className="font-semibold text-[#121820]">{sym}</span>
+                          <span className="font-semibold text-[#F1F5F9]">{sym}</span>
                           {pct !== null && (
                             <span
                               className={`font-semibold ${
-                                isUp ? 'text-[#0B6B4A]' : 'text-[#C62828]'
+                                isUp ? 'text-[#34D399]' : 'text-[#FB7185]'
                               }`}
                             >
                               {isUp ? '+' : ''}

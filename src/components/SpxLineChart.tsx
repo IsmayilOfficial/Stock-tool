@@ -56,7 +56,7 @@ export function SpxLineChart({
 
       // Subtle midpoint reference line
       ctx.beginPath();
-      ctx.strokeStyle = '#E2E6EA';
+      ctx.strokeStyle = '#1E293B';
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 4]);
       ctx.moveTo(0, height * 0.5);
@@ -75,8 +75,10 @@ export function SpxLineChart({
         return { x, y };
       });
 
-      const strokeColor = isPositive ? '#0B6B4A' : '#C62828';
-      const fillColor = isPositive ? 'rgba(11, 107, 74, 0.08)' : 'rgba(198, 40, 40, 0.08)';
+      const strokeColor = isPositive ? '#10B981' : '#F43F5E';
+      const fillColor = isPositive
+        ? 'rgba(16, 185, 129, 0.16)'
+        : 'rgba(244, 63, 94, 0.16)';
 
       // Subtle area fill under line
       ctx.beginPath();
@@ -107,7 +109,7 @@ export function SpxLineChart({
         const alertNormY = (alertThreshold - minPrice) / range;
         const alertY = height - (alertNormY * usableH + padY);
         ctx.beginPath();
-        ctx.strokeStyle = '#D97706';
+        ctx.strokeStyle = '#FBBF24';
         ctx.lineWidth = 1.5;
         ctx.setLineDash([5, 4]);
         ctx.moveTo(0, alertY);
@@ -120,7 +122,7 @@ export function SpxLineChart({
         const textWidth = ctx.measureText(labelText).width;
         const labelX = Math.max(4, width - textWidth - 10);
         const labelY = alertY > 22 ? alertY - 6 : alertY + 14;
-        ctx.fillStyle = '#B45309';
+        ctx.fillStyle = '#FBBF24';
         ctx.fillText(labelText, labelX, labelY);
       }
 
@@ -138,13 +140,21 @@ export function SpxLineChart({
     return () => observer.disconnect();
   }, [prices, isPositive, alertThreshold]);
 
+  if (prices.length < 2) {
+    return (
+      <div className="flex h-40 items-center justify-center rounded-lg border border-[#1E293B] bg-[#0A0E14] text-xs text-[#94A3B8]">
+        Intraday session points unavailable.
+      </div>
+    );
+  }
+
   const minPrice = Math.min(...prices);
   const maxPrice = Math.max(...prices);
 
   return (
     <div ref={containerRef} className="w-full">
       <canvas ref={canvasRef} className="block w-full" aria-label="SPX intraday line chart" />
-      <div className="mt-2 flex items-center justify-between text-xs text-[#5A6573] font-mono-num">
+      <div className="mt-2 flex items-center justify-between text-xs text-[#94A3B8] font-mono-num">
         <span>Range low: {minPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
         <span>Intraday session ({prices.length} pts)</span>
         <span>Range high: {maxPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>

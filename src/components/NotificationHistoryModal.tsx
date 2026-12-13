@@ -108,7 +108,7 @@ export function NotificationHistoryModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#121820]/45 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
       onClick={onClose}
       role="presentation"
     >
@@ -117,21 +117,21 @@ export function NotificationHistoryModal({
         aria-modal="true"
         aria-labelledby="notification-history-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl max-h-[85vh] flex flex-col rounded-xl border border-[#E2E6EA] bg-white shadow-xl"
+        className="w-full max-w-xl max-h-[85vh] flex flex-col rounded-xl border border-[#2B384B] bg-[#11161F] shadow-2xl overflow-hidden"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-[#E2E6EA] px-5 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-[#1E293B] bg-[#161D28] px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#E6F3EE] text-[#0B6B4A]">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#10B981]/15 text-[#34D399]">
               <History className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
               <h2
                 id="notification-history-title"
-                className="font-display text-base font-bold text-[#121820]"
+                className="font-display text-base font-bold text-[#F1F5F9]"
               >
                 Notification History
               </h2>
-              <p className="text-xs text-[#5A6573]">
+              <p className="text-xs text-[#94A3B8]">
                 Last 10 triggered price alerts ({entries.length}/10)
               </p>
             </div>
@@ -143,7 +143,7 @@ export function NotificationHistoryModal({
                 <button
                   type="button"
                   onClick={() => exportHistoryToCsv(entries)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#0B6B4A]/35 bg-[#E6F3EE] px-2.5 text-xs font-semibold text-[#0B6B4A] hover:bg-[#D8ECE4] whitespace-nowrap"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#10B981]/35 bg-[#10B981]/15 px-2.5 text-xs font-semibold text-[#34D399] hover:bg-[#10B981]/25 whitespace-nowrap"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Export CSV</span>
@@ -151,7 +151,7 @@ export function NotificationHistoryModal({
                 <button
                   type="button"
                   onClick={onClearHistory}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E2E6EA] bg-white px-2.5 text-xs font-semibold text-[#5A6573] hover:bg-[#F7F8FA] hover:text-[#C62828] whitespace-nowrap"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#1E293B] bg-[#0A0E14] px-2.5 text-xs font-semibold text-[#94A3B8] hover:border-[#F43F5E]/40 hover:text-[#FB7185] whitespace-nowrap"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Clear</span>
@@ -162,7 +162,7 @@ export function NotificationHistoryModal({
               type="button"
               onClick={onClose}
               aria-label="Close notification history"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#5A6573] hover:bg-[#F7F8FA] hover:text-[#121820]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#1E293B] bg-[#0A0E14] text-[#94A3B8] hover:text-[#F1F5F9]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -173,18 +173,18 @@ export function NotificationHistoryModal({
           {entries.length === 0 ? (
             <div className="py-12 text-center">
               <BellRing
-                className="mx-auto h-7 w-7 text-[#9AA5B1]"
+                className="mx-auto h-7 w-7 text-[#64748B]"
                 aria-hidden="true"
               />
-              <p className="mt-3 font-display text-sm font-semibold text-[#121820]">
+              <p className="mt-3 font-display text-sm font-semibold text-[#F1F5F9]">
                 No price alerts triggered yet
               </p>
-              <p className="mt-1 max-w-sm mx-auto text-xs text-[#5A6573] leading-relaxed">
+              <p className="mt-1 max-w-sm mx-auto text-xs text-[#94A3B8] leading-relaxed">
                 When an SPX threshold alert crosses or a starred stock moves more than 2% in a refresh cycle, it will be logged here for review.
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-[#E2E6EA]">
+            <ul className="divide-y divide-[#1E293B]">
               {entries.map((entry) => {
                 const isUp = entry.direction === 'above';
                 return (
@@ -195,8 +195,8 @@ export function NotificationHistoryModal({
                     <div
                       className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
                         isUp
-                          ? 'bg-[#E6F3EE] text-[#0B6B4A]'
-                          : 'bg-[#FEF2F2] text-[#C62828]'
+                          ? 'bg-[#10B981]/15 text-[#34D399]'
+                          : 'bg-[#F43F5E]/15 text-[#FB7185]'
                       }`}
                     >
                       {isUp ? (
@@ -210,19 +210,19 @@ export function NotificationHistoryModal({
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span
                           className={`font-semibold ${
-                            isUp ? 'text-[#0B6B4A]' : 'text-[#C62828]'
+                            isUp ? 'text-[#34D399]' : 'text-[#FB7185]'
                           }`}
                         >
                           {formatSourceLabel(entry.source)}
                         </span>
-                        <span className="font-mono-num text-[#5A6573]">
+                        <span className="font-mono-num text-[#64748B]">
                           {formatTriggeredTimestamp(entry.triggeredAt)}
                         </span>
                       </div>
-                      <p className="mt-1 font-display text-sm font-semibold text-[#121820]">
+                      <p className="mt-1 font-display text-sm font-semibold text-[#F1F5F9]">
                         {entry.title}
                       </p>
-                      <p className="mt-0.5 font-mono-num text-xs text-[#5A6573]">
+                      <p className="mt-0.5 font-mono-num text-xs text-[#94A3B8]">
                         {entry.detail}
                       </p>
                     </div>

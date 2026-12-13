@@ -8,10 +8,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { SpxHistoricalPoint } from '../data/brokers';
+import { HistoricalPoint } from '../data/brokers';
 
 interface SpxHistoryChartProps {
-  data: SpxHistoricalPoint[];
+  data: HistoricalPoint[];
   isPositive: boolean;
 }
 
@@ -25,7 +25,7 @@ function formatAxisDate(isoDate: string): string {
 }
 
 interface TooltipPayloadItem {
-  payload?: SpxHistoricalPoint;
+  payload?: HistoricalPoint;
   value?: number;
 }
 
@@ -40,11 +40,11 @@ function CustomTooltip({ active, payload }: CustomTooltipProps) {
   if (!point) return null;
 
   return (
-    <div className="rounded-lg border border-[#E2E6EA] bg-white px-3 py-2 shadow-sm">
-      <p className="text-xs font-medium text-[#5A6573]">
+    <div className="rounded-lg border border-[#2B384B] bg-[#161D28] px-3 py-2 shadow-lg">
+      <p className="text-xs font-medium text-[#94A3B8]">
         {formatAxisDate(point.date)} ({point.date})
       </p>
-      <p className="mt-0.5 font-mono-num text-sm font-bold text-[#121820]">
+      <p className="mt-0.5 font-mono-num text-sm font-bold text-[#F1F5F9]">
         {point.close.toLocaleString('en-US', {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
@@ -57,7 +57,7 @@ function CustomTooltip({ active, payload }: CustomTooltipProps) {
 export function SpxHistoryChart({ data, isPositive }: SpxHistoryChartProps) {
   if (data.length === 0) {
     return (
-      <div className="flex h-60 items-center justify-center rounded-lg border border-[#E2E6EA] bg-[#F7F8FA] text-sm text-[#5A6573]">
+      <div className="flex h-60 items-center justify-center rounded-lg border border-[#1E293B] bg-[#0A0E14] text-sm text-[#94A3B8]">
         30-day historical data unavailable.
       </div>
     );
@@ -71,7 +71,7 @@ export function SpxHistoryChart({ data, isPositive }: SpxHistoryChartProps) {
   const domainMax = Math.ceil(maxVal + padding);
   const baseline = data[0].close;
 
-  const strokeColor = isPositive ? '#0B6B4A' : '#C62828';
+  const strokeColor = isPositive ? '#10B981' : '#F43F5E';
   const gradientId = isPositive ? 'spx30dPositive' : 'spx30dNegative';
 
   return (
@@ -83,20 +83,20 @@ export function SpxHistoryChart({ data, isPositive }: SpxHistoryChartProps) {
         >
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor={strokeColor} stopOpacity={0.18} />
+              <stop offset="5%" stopColor={strokeColor} stopOpacity={0.25} />
               <stop offset="95%" stopColor={strokeColor} stopOpacity={0.01} />
             </linearGradient>
           </defs>
           <CartesianGrid
-            stroke="#E2E6EA"
+            stroke="#1E293B"
             strokeDasharray="3 3"
             vertical={false}
           />
           <XAxis
             dataKey="date"
             tickFormatter={formatAxisDate}
-            tick={{ fontSize: 11, fill: '#5A6573' }}
-            axisLine={{ stroke: '#E2E6EA' }}
+            tick={{ fontSize: 11, fill: '#94A3B8' }}
+            axisLine={{ stroke: '#1E293B' }}
             tickLine={false}
             minTickGap={28}
           />
@@ -105,7 +105,7 @@ export function SpxHistoryChart({ data, isPositive }: SpxHistoryChartProps) {
             tickFormatter={(val: number) =>
               val.toLocaleString('en-US', { maximumFractionDigits: 0 })
             }
-            tick={{ fontSize: 11, fill: '#5A6573', fontFamily: 'JetBrains Mono, monospace' }}
+            tick={{ fontSize: 11, fill: '#94A3B8', fontFamily: 'JetBrains Mono, monospace' }}
             axisLine={false}
             tickLine={false}
             width={58}
@@ -113,7 +113,7 @@ export function SpxHistoryChart({ data, isPositive }: SpxHistoryChartProps) {
           <Tooltip content={<CustomTooltip />} />
           <ReferenceLine
             y={baseline}
-            stroke="#CBD2D9"
+            stroke="#334155"
             strokeDasharray="4 4"
           />
           <Area
@@ -123,7 +123,7 @@ export function SpxHistoryChart({ data, isPositive }: SpxHistoryChartProps) {
             strokeWidth={2.25}
             fillOpacity={1}
             fill={`url(#${gradientId})`}
-            activeDot={{ r: 4, fill: strokeColor, stroke: '#FFFFFF', strokeWidth: 2 }}
+            activeDot={{ r: 4, fill: strokeColor, stroke: '#11161F', strokeWidth: 2 }}
           />
         </AreaChart>
       </ResponsiveContainer>

@@ -58,16 +58,16 @@ function ComparisonTooltip({
   if (!point) return null;
 
   return (
-    <div className="rounded-lg border border-[#E2E6EA] bg-white px-3.5 py-2.5 shadow-sm space-y-1.5">
-      <p className="text-xs font-medium text-[#5A6573]">
+    <div className="rounded-lg border border-[#2B384B] bg-[#161D28] px-3.5 py-2.5 shadow-lg space-y-1.5">
+      <p className="text-xs font-medium text-[#94A3B8]">
         {formatAxisDate(point.date)} ({point.date})
       </p>
       {point.perfA !== null && point.priceA !== null && (
         <div className="flex items-center justify-between gap-4 font-mono-num text-xs">
-          <span className="font-bold text-[#0B6B4A]">{symbolA}</span>
-          <span className="font-semibold text-[#121820]">
+          <span className="font-bold text-[#34D399]">{symbolA}</span>
+          <span className="font-semibold text-[#F1F5F9]">
             {formatSignedPct(point.perfA)}{' '}
-            <span className="text-[#5A6573] font-normal">
+            <span className="text-[#94A3B8] font-normal">
               (${point.priceA.toFixed(2)})
             </span>
           </span>
@@ -75,10 +75,10 @@ function ComparisonTooltip({
       )}
       {point.perfB !== null && point.priceB !== null && (
         <div className="flex items-center justify-between gap-4 font-mono-num text-xs">
-          <span className="font-bold text-[#1D4ED8]">{symbolB}</span>
-          <span className="font-semibold text-[#121820]">
+          <span className="font-bold text-[#38BDF8]">{symbolB}</span>
+          <span className="font-semibold text-[#F1F5F9]">
             {formatSignedPct(point.perfB)}{' '}
-            <span className="text-[#5A6573] font-normal">
+            <span className="text-[#94A3B8] font-normal">
               (${point.priceB.toFixed(2)})
             </span>
           </span>
@@ -124,7 +124,7 @@ export function StockComparisonChart({
   useEffect(() => {
     if (selectableStocks.length === 0) return;
     const validSymbols = new Set(selectableStocks.map((s) => s.symbol));
-    let nextA = validSymbols.has(symbolA) ? symbolA : selectableStocks[0].symbol;
+    const nextA = validSymbols.has(symbolA) ? symbolA : selectableStocks[0].symbol;
     let nextB = validSymbols.has(symbolB) ? symbolB : selectableStocks[1]?.symbol ?? nextA;
 
     if (nextA === nextB && selectableStocks.length >= 2) {
@@ -200,20 +200,20 @@ export function StockComparisonChart({
   return (
     <section
       aria-label="7-Day Watchlist Comparison"
-      className="rounded-xl border border-[#E2E6EA] bg-white p-5 sm:p-6 space-y-4"
+      className="rounded-xl border border-[#1E293B] bg-[#11161F] p-5 sm:p-6 space-y-4"
     >
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <GitCompare className="h-4 w-4 text-[#0B6B4A]" aria-hidden="true" />
-            <h2 className="font-display text-lg font-semibold text-[#121820]">
-              7-Day Stock Comparison
+            <GitCompare className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
+            <h2 className="font-display text-lg font-semibold text-[#F1F5F9]">
+              7-Day Relative Stock Comparison
             </h2>
           </div>
-          <p className="mt-0.5 text-xs text-[#5A6573]">
+          <p className="mt-0.5 text-xs text-[#94A3B8]">
             {hasTwoStarred
               ? `Comparing normalized 7-day returns across your ${starredStocks.length} starred watchlist stocks`
-              : 'Star at least 2 stocks in the table below to filter this comparison to your watchlist'}
+              : 'Star at least 2 stocks in the screener table above to focus this comparison on your watchlist'}
           </p>
         </div>
 
@@ -222,7 +222,7 @@ export function StockComparisonChart({
             <div
               role="group"
               aria-label="Comparison stock source"
-              className="inline-flex h-10 rounded-lg border border-[#E2E6EA] bg-[#F7F8FA] p-0.5"
+              className="inline-flex h-10 rounded-lg border border-[#1E293B] bg-[#0A0E14] p-0.5"
             >
               <button
                 type="button"
@@ -230,12 +230,12 @@ export function StockComparisonChart({
                 aria-pressed={scope === 'watchlist'}
                 className={`inline-flex items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                   scope === 'watchlist'
-                    ? 'bg-white text-[#0B6B4A] shadow-xs'
-                    : 'text-[#5A6573] hover:text-[#121820]'
+                    ? 'bg-[#161D28] text-[#34D399]'
+                    : 'text-[#94A3B8] hover:text-[#F1F5F9]'
                 }`}
               >
                 <Star
-                  className="h-3 w-3 fill-[#F59E0B] text-[#D97706]"
+                  className="h-3 w-3 fill-[#FBBF24] text-[#FBBF24]"
                   aria-hidden="true"
                 />
                 <span>Watchlist ({starredStocks.length})</span>
@@ -246,8 +246,8 @@ export function StockComparisonChart({
                 aria-pressed={scope === 'all'}
                 className={`rounded-md px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                   scope === 'all'
-                    ? 'bg-white text-[#121820] shadow-xs'
-                    : 'text-[#5A6573] hover:text-[#121820]'
+                    ? 'bg-[#161D28] text-[#F1F5F9]'
+                    : 'text-[#94A3B8] hover:text-[#F1F5F9]'
                 }`}
               >
                 All ({stocks.length})
@@ -269,7 +269,7 @@ export function StockComparisonChart({
                 }
                 setSymbolA(next);
               }}
-              className="font-mono-num h-10 rounded-lg border border-[#0B6B4A]/40 bg-white px-3 text-xs font-bold text-[#0B6B4A] focus:border-[#0B6B4A] focus:outline-none"
+              className="font-mono-num h-10 rounded-lg border border-[#10B981]/40 bg-[#0A0E14] px-3 text-xs font-bold text-[#34D399] focus:border-[#10B981] focus:outline-none"
             >
               {selectableStocks.map((s) => (
                 <option key={`a-${s.symbol}`} value={s.symbol}>
@@ -282,7 +282,7 @@ export function StockComparisonChart({
               type="button"
               onClick={handleSwap}
               aria-label="Swap compared stocks"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#E2E6EA] bg-[#F7F8FA] text-[#5A6573] hover:bg-[#E6F3EE] hover:text-[#0B6B4A]"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#1E293B] bg-[#0A0E14] text-[#94A3B8] hover:border-[#2B384B] hover:text-[#34D399]"
             >
               <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -300,7 +300,7 @@ export function StockComparisonChart({
                 }
                 setSymbolB(next);
               }}
-              className="font-mono-num h-10 rounded-lg border border-[#1D4ED8]/40 bg-white px-3 text-xs font-bold text-[#1D4ED8] focus:border-[#1D4ED8] focus:outline-none"
+              className="font-mono-num h-10 rounded-lg border border-[#38BDF8]/40 bg-[#0A0E14] px-3 text-xs font-bold text-[#38BDF8] focus:border-[#38BDF8] focus:outline-none"
             >
               {selectableStocks.map((s) => (
                 <option key={`b-${s.symbol}`} value={s.symbol}>
@@ -312,44 +312,44 @@ export function StockComparisonChart({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-lg border border-[#E2E6EA] bg-[#F7F8FA] p-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-lg border border-[#1E293B] bg-[#161D28] p-3.5">
         <div className="flex items-center justify-between sm:block">
-          <p className="text-xs font-medium text-[#5A6573]">
-            <span className="inline-block h-2 w-2 rounded-full bg-[#0B6B4A] mr-1.5" aria-hidden="true" />
+          <p className="text-xs font-medium text-[#94A3B8]">
+            <span className="inline-block h-2 w-2 rounded-full bg-[#10B981] mr-1.5" aria-hidden="true" />
             {stockA.symbol} (7D Return)
           </p>
           <p
             className={`sm:mt-1 font-mono-num text-sm font-bold ${
-              totalReturnA >= 0 ? 'text-[#0B6B4A]' : 'text-[#C62828]'
+              totalReturnA >= 0 ? 'text-[#34D399]' : 'text-[#FB7185]'
             }`}
           >
             {formatSignedPct(totalReturnA)}{' '}
-            <span className="text-xs font-normal text-[#5A6573]">
+            <span className="text-xs font-normal text-[#94A3B8]">
               (${stockA.price.toFixed(2)})
             </span>
           </p>
         </div>
 
         <div className="flex items-center justify-between sm:block">
-          <p className="text-xs font-medium text-[#5A6573]">
-            <span className="inline-block h-2 w-2 rounded-full bg-[#1D4ED8] mr-1.5" aria-hidden="true" />
+          <p className="text-xs font-medium text-[#94A3B8]">
+            <span className="inline-block h-2 w-2 rounded-full bg-[#38BDF8] mr-1.5" aria-hidden="true" />
             {stockB.symbol} (7D Return)
           </p>
           <p
             className={`sm:mt-1 font-mono-num text-sm font-bold ${
-              totalReturnB >= 0 ? 'text-[#0B6B4A]' : 'text-[#C62828]'
+              totalReturnB >= 0 ? 'text-[#34D399]' : 'text-[#FB7185]'
             }`}
           >
             {formatSignedPct(totalReturnB)}{' '}
-            <span className="text-xs font-normal text-[#5A6573]">
+            <span className="text-xs font-normal text-[#94A3B8]">
               (${stockB.price.toFixed(2)})
             </span>
           </p>
         </div>
 
         <div className="flex items-center justify-between sm:block">
-          <p className="text-xs font-medium text-[#5A6573]">7D Spread</p>
-          <p className="sm:mt-1 font-mono-num text-sm font-semibold text-[#121820]">
+          <p className="text-xs font-medium text-[#94A3B8]">7D Spread</p>
+          <p className="sm:mt-1 font-mono-num text-sm font-semibold text-[#F1F5F9]">
             {Math.abs(spread) < 0.01
               ? 'Even (0.00%)'
               : spread > 0
@@ -360,7 +360,7 @@ export function StockComparisonChart({
       </div>
 
       {chartData.length < 2 ? (
-        <div className="flex h-60 items-center justify-center rounded-lg border border-[#E2E6EA] bg-[#F7F8FA] text-sm text-[#5A6573]">
+        <div className="flex h-60 items-center justify-center rounded-lg border border-[#1E293B] bg-[#0A0E14] text-sm text-[#94A3B8]">
           7-day comparative history is unavailable for the selected stocks.
         </div>
       ) : (
@@ -371,15 +371,15 @@ export function StockComparisonChart({
               margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
             >
               <CartesianGrid
-                stroke="#E2E6EA"
+                stroke="#1E293B"
                 strokeDasharray="3 3"
                 vertical={false}
               />
               <XAxis
                 dataKey="date"
                 tickFormatter={formatAxisDate}
-                tick={{ fontSize: 11, fill: '#5A6573' }}
-                axisLine={{ stroke: '#E2E6EA' }}
+                tick={{ fontSize: 11, fill: '#94A3B8' }}
+                axisLine={{ stroke: '#1E293B' }}
                 tickLine={false}
                 minTickGap={24}
               />
@@ -393,7 +393,7 @@ export function StockComparisonChart({
                 }
                 tick={{
                   fontSize: 11,
-                  fill: '#5A6573',
+                  fill: '#94A3B8',
                   fontFamily: 'JetBrains Mono, monospace',
                 }}
                 axisLine={false}
@@ -409,20 +409,20 @@ export function StockComparisonChart({
                 }
               />
               <Legend
-                wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }}
+                wrapperStyle={{ fontSize: '12px', paddingTop: '8px', color: '#94A3B8' }}
               />
-              <ReferenceLine y={0} stroke="#CBD2D9" strokeDasharray="4 4" />
+              <ReferenceLine y={0} stroke="#334155" strokeDasharray="4 4" />
               <Line
                 type="monotone"
                 dataKey="perfA"
                 name={`${stockA.symbol} (%)`}
-                stroke="#0B6B4A"
+                stroke="#10B981"
                 strokeWidth={2.5}
-                dot={{ r: 3, fill: '#0B6B4A', strokeWidth: 0 }}
+                dot={{ r: 3, fill: '#10B981', strokeWidth: 0 }}
                 activeDot={{
                   r: 5,
-                  fill: '#0B6B4A',
-                  stroke: '#FFFFFF',
+                  fill: '#10B981',
+                  stroke: '#11161F',
                   strokeWidth: 2,
                 }}
                 connectNulls
@@ -431,13 +431,13 @@ export function StockComparisonChart({
                 type="monotone"
                 dataKey="perfB"
                 name={`${stockB.symbol} (%)`}
-                stroke="#1D4ED8"
+                stroke="#38BDF8"
                 strokeWidth={2.5}
-                dot={{ r: 3, fill: '#1D4ED8', strokeWidth: 0 }}
+                dot={{ r: 3, fill: '#38BDF8', strokeWidth: 0 }}
                 activeDot={{
                   r: 5,
-                  fill: '#1D4ED8',
-                  stroke: '#FFFFFF',
+                  fill: '#38BDF8',
+                  stroke: '#11161F',
                   strokeWidth: 2,
                 }}
                 connectNulls

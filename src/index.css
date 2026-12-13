@@ -5,12 +5,13 @@
     --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    color-scheme: dark;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #ffffff;
-    color: #121820;
+    background-color: #0a0e14;
+    color: #f1f5f9;
   }
 
   h1, h2, h3, h4, .font-display {
