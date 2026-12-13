@@ -34,6 +34,7 @@ import { SpxHistoryChart } from '../components/SpxHistoryChart';
 import { SpxLineChart } from '../components/SpxLineChart';
 import { StockComparisonChart } from '../components/StockComparisonChart';
 import { StockSparkline } from '../components/StockSparkline';
+import { TradeIdeaGenerator } from '../components/TradeIdeaGenerator';
 
 interface LiveScreenProps {
   marketData: MarketSnapshot | null;
@@ -1113,6 +1114,12 @@ export function LiveScreen({
       <MarketNews stocks={stocks} spxChangePercent={spxChangePercent} />
 
       <MarketCalendar stocks={stocks} />
+
+      <TradeIdeaGenerator
+        stocks={stocks}
+        starredSymbols={starredSymbols}
+        onToggleStar={onToggleStar}
+      />
 
       <section className="space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
